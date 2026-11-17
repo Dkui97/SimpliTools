@@ -1,0 +1,62 @@
+{
+  "name": "simplitools",
+  "productName": "GitHub排行榜",
+  "version": "1.0.0",
+  "description": "GitHub 排行榜 · 桌面版",
+  "main": "electron/main.js",
+  "author": "Dkui",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "check:idea": "node scripts/idea-selfcheck.js && node --no-warnings scripts/idea-pipeline-check.js",
+    "dist": "electron-builder --win nsis",
+    "publish": "electron-builder --win nsis --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.simplitools.trending",
+    "productName": "GitHub排行榜",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "GitHub排行榜",
+      "artifactName": "GitHubRanking-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Dkui97",
+        "repo": "SimpliTools",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

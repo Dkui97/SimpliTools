@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'"
+    />
+    <title>GitHub排行榜</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="titlebar">
+      <div class="brand">
+        <img class="brand-mark" src="assets/icon.png" alt="GitHub排行榜" draggable="false" />
+        <span class="brand-name">GitHub排行榜</span>
+      </div>
+
+      <div class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4 4" />
+        </svg>
+        <input id="search" type="text" placeholder="搜索仓库、作者或描述" autocomplete="off" spellcheck="false" />
+        <button class="idea-btn" id="idea-btn" title="用一句话描述想法，帮你找相似项目" aria-label="想法找项目">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3.5 13.7 9l5.5 1.7-5.5 1.7L12 18l-1.7-5.6L4.8 10.7 10.3 9Z" />
+            <path d="M18.5 15.5l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7Z" />
+          </svg>
+        </button>
+        <kbd>/</kbd>
+      </div>
+
+      <div class="titlebar-actions">
+        <span class="ai-chip" id="ai-chip" title="AI 状态">检测中</span>
+        <button class="icon-btn" id="refresh" title="刷新 (Ctrl+R)" aria-label="刷新">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+            <path d="M20 4v5h-5" />
+          </svg>
+        </button>
+        <button class="icon-btn" id="settings-btn" title="设置" aria-label="设置">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="side-block" id="since-block">
+          <p class="side-label">时间范围</p>
+          <div class="segmented" id="since-group" role="tablist">
+            <button data-since="daily" class="active" role="tab">今日</button>
+            <button data-since="weekly" role="tab">本周</button>
+            <button data-since="monthly" role="tab">本月</button>
+            <button data-since="all" role="tab" title="不限时间：按总星标排序的全站项目">全部</button>
+          </div>
+        </div>
+
+        <div class="side-block" id="language-block">
+          <p class="side-label">语言</p>
+          <select id="language" class="select">
+            <option value="">全部语言</option>
+            <option value="javascript">JavaScript</option>
+            <option value="typescript">TypeScript</option>
+            <option value="python">Python</option>
+            <option value="go">Go</option>
+            <option value="rust">Rust</option>
+            <option value="java">Java</option>
+            <option value="c++">C++</option>
+            <option value="c#">C#</option>
+            <option value="php">PHP</option>
+            <option value="swift">Swift</option>
+            <option value="kotlin">Kotlin</option>
+            <option value="dart">Dart</option>
+            <option value="shell">Shell</option>
+          </select>
+        </div>
+
+        <div class="side-block side-grow">
+          <p class="side-label">分类</p>
+          <nav class="cat-nav" id="cat-nav"></nav>
+        </div>
+
+        <div class="side-footer" id="side-footer">
+          <p class="side-foot-title">本地缓存</p>
+          <p class="side-foot-text" id="cache-text">还没有数据</p>
+        </div>
+      </aside>
+
+      <main class="content">
+        <div class="content-head">
+          <div class="content-title">
+            <h1 id="page-title">今日热门</h1>
+            <p id="page-sub">正在加载 GitHub Trending…</p>
+          </div>
+          <div class="content-tools">
+            <button class="btn ghost hidden" id="back-trending">返回趋势</button>
+            <label class="toggle" id="only-new-wrap">
+              <input type="checkbox" id="only-new" />
+              <span class="toggle-track"><span class="toggle-thumb"></span></span>
+              <span class="toggle-text">仅新项目</span>
+            </label>
+            <select id="sort" class="select select-sm">
+              <option value="stars">按今日星标</option>
+              <option value="total">按总星标</option>
+              <option value="name">按名称</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="idea-panel hidden" id="idea-panel">
+          <p class="idea-title">有个想法？先看看有没有现成项目</p>
+          <p class="idea-desc">描述你想做的东西，AI 会转成 GitHub 检索条件，并按功能、技术栈与可复用性给出匹配理由。</p>
+          <textarea
+            id="idea-input"
+            class="idea-input"
+            rows="3"
+            spellcheck="false"
+            placeholder="例如：我想做一个 AI 作业批改系统，支持拍照识别、自动评分和错因分析"
+          ></textarea>
+          <div class="idea-filters">
+            <label class="idea-field">
+              <span>Star ≥</span>
+              <input id="idea-min-stars" type="number" min="0" step="50" value="50" />
+            </label>
+            <label class="idea-field grow">
+              <span>排除</span>
+              <input
+                id="idea-exclude"
+                type="text"
+                placeholder="tutorial, demo, awesome"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </label>
+          </div>
+          <div class="idea-actions">
+            <span class="idea-hint" id="idea-hint">Enter 搜索 · Shift + Enter 换行</span>
+            <button class="btn ghost" id="idea-cancel">取消</button>
+            <button class="btn primary" id="idea-go">找项目</button>
+          </div>
+        </div>
+
+        <div class="idea-meta hidden" id="idea-meta"></div>
+
+        <div class="list" id="list" aria-live="polite"></div>
+
+        <div class="pager hidden" id="pager">
+          <button class="btn ghost" id="page-prev">上一页</button>
+          <label class="pager-jump hidden" id="page-jump-wrap" title="输入页码后按回车跳转">
+            <span>第</span>
+            <input
+              class="input pager-jump-input"
+              id="page-jump"
+              type="number"
+              min="1"
+              max="10"
+              step="1"
+              value="1"
+              inputmode="numeric"
+              aria-label="输入要跳转的页码"
+            />
+            <span>页</span>
+          </label>
+          <button class="btn ghost" id="page-next">下一页</button>
+          <span class="pager-hint" id="pager-hint">第 1 页为 GitHub 官方榜单，第 2 页起按总星标补充</span>
+        </div>
+      </main>
+
+      <aside class="detail" id="detail">
+        <div class="detail-empty">
+          <p class="detail-empty-title">选择一个仓库</p>
+          <p class="detail-empty-text">左侧列表点击任意项目，这里会显示完整信息和快捷操作。</p>
+          <ul class="shortcut-list">
+            <li><kbd>↑</kbd><kbd>↓</kbd><span>切换仓库</span></li>
+            <li><kbd>Ctrl</kbd><kbd>R</kbd><span>刷新数据</span></li>
+            <li><kbd>/</kbd><span>聚焦搜索</span></li>
+            <li><kbd>Enter</kbd><span>在浏览器打开</span></li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+
+    <div class="scrim hidden" id="scrim"></div>
+
+    <section class="drawer hidden" id="settings" aria-label="设置">
+      <header class="drawer-head">
+        <div class="drawer-title">
+          <h2>设置</h2>
+          <p>主题样式 · AI 设置 · 版本与缓存</p>
+        </div>
+        <button class="icon-btn" id="settings-close" aria-label="关闭设置">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </header>
+
+      <div class="drawer-body">
+        <section class="set-section">
+          <div class="set-head">
+            <span class="set-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4" />
+              </svg>
+            </span>
+            <div class="set-titles">
+              <h3>主题样式</h3>
+              <p>选择浅色、深色，或跟随系统设置</p>
+            </div>
+          </div>
+          <div class="segmented theme-seg" id="theme-group" role="tablist" aria-label="主题样式">
+            <button data-theme="light" class="active" role="tab">浅色</button>
+            <button data-theme="dark" role="tab">深色</button>
+            <button data-theme="system" role="tab">跟随系统</button>
+          </div>
+        </section>
+
+        <section class="set-section">
+          <div class="set-head">
+            <span class="set-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 3.5 13.7 9l5.5 1.7-5.5 1.7L12 18l-1.7-5.6L4.8 10.7 10.3 9Z" />
+                <path d="M18.5 15.5l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7Z" />
+              </svg>
+            </span>
+            <div class="set-titles">
+              <h3>AI 设置</h3>
+              <p>补全分类并把英文描述翻成中文，失败时自动回退本地规则</p>
+            </div>
+          </div>
+
+          <div class="card stack">
+            <div class="card-row">
+              <div>
+                <p class="card-title">启用 AI 增强</p>
+                <p class="card-desc">关闭后只用本地规则，不发起任何请求</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="ai-enabled" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+
+            <div class="divider"></div>
+            <p class="sub-title">服务来源</p>
+            <div class="provider-list" id="provider-list" role="radiogroup" aria-label="模型服务"></div>
+
+            <div class="stack hidden" id="wb-box">
+              <label class="field">
+                <span class="field-label">模型 <em id="wb-model-note">来自本机 WorkBuddy</em></span>
+                <select id="wb-model" class="select"></select>
+              </label>
+              <div class="field">
+                <span class="field-label">推理强度 <em>越高越细致，耗时也越长</em></span>
+                <div class="segmented" id="effort-group" role="tablist" aria-label="推理强度">
+                  <button data-effort="low" role="tab" title="低：响应更快，适合简单想法">低</button>
+                  <button data-effort="medium" class="active" role="tab" title="中：速度与深度平衡（默认）">中</button>
+                  <button data-effort="high" role="tab" title="高：分析更细致，耗时更长">高</button>
+                </div>
+              </div>
+              <p class="hint" id="wb-hint">读取本机 WorkBuddy 登录态，无需额外进程</p>
+            </div>
+
+            <div class="stack hidden" id="manual-box">
+              <label class="field">
+                <span class="field-label">接口地址 <em>OpenAI 兼容，必填</em></span>
+                <input
+                  id="endpoint"
+                  class="input"
+                  placeholder="https://api.example.com/v1"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <span class="field-error" id="endpoint-error"></span>
+              </label>
+              <label class="field">
+                <span class="field-label">模型名 <em>留空自动选择</em></span>
+                <input id="model" class="input" placeholder="可选" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span class="field-label">API Key <em>本地服务留空</em></span>
+                <input id="api-key" class="input" type="password" autocomplete="off" />
+              </label>
+            </div>
+
+            <div class="divider"></div>
+            <div class="ai-test">
+              <button class="btn ghost" id="ai-test">测试连接</button>
+              <span class="ai-test-text" id="ai-test-text">发一次最小请求，确认登录态与接口是否可用</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="set-section">
+          <div class="set-head">
+            <span class="set-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M20 12a8 8 0 1 1-2.4-5.7" />
+                <path d="M20 4.5V9h-4.5" />
+              </svg>
+            </span>
+            <div class="set-titles">
+              <h3>版本更新</h3>
+              <p>启动时自动检查，发现新版本后提示下载并安装</p>
+            </div>
+          </div>
+
+          <div class="card stack" id="update-box">
+            <div class="card-row">
+              <div>
+                <p class="card-title">当前版本 <span class="version-chip" id="app-version">—</span></p>
+                <p class="card-desc" id="update-status">启动时会自动检查新版本</p>
+              </div>
+              <button class="btn ghost" id="update-check">检查更新</button>
+            </div>
+            <div class="update-progress hidden" id="update-progress">
+              <span class="update-bar" id="update-bar"></span>
+            </div>
+            <div class="update-actions hidden" id="update-actions">
+              <button class="btn primary" id="update-action">下载更新</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="set-section">
+          <div class="set-head">
+            <span class="set-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M4 7h16M9.5 7V5h5v2" />
+                <path d="M6.5 7 7.4 19h9.2l.9-12" />
+              </svg>
+            </span>
+            <div class="set-titles">
+              <h3>缓存与数据</h3>
+              <p>榜单快照、分类与翻译结果都只保存在本机</p>
+            </div>
+          </div>
+
+          <div class="card card-row">
+            <div>
+              <p class="card-title">本地缓存</p>
+              <p class="card-desc">清除后下次加载会重新分类与翻译</p>
+            </div>
+            <button class="btn ghost danger" id="cache-clear">清除缓存</button>
+          </div>
+        </section>
+      </div>
+
+      <footer class="drawer-foot">
+        <p class="drawer-foot-text">分类规则与 AI 结果只保存在本机，不上传。</p>
+        <button class="btn primary" id="settings-save">保存</button>
+      </footer>
+    </section>
+
+    <div class="toast hidden" id="toast"></div>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
