@@ -1,0 +1,2296 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LUMIMO · AI 工作流界面设计稿</title>
+<style>
+  :root {
+    --bg: #f2f2f7;
+    --sidebar: rgba(255, 255, 255, 0.74);
+    --card: #ffffff;
+    --card-2: #f7f7fa;
+    --label: #000000;
+    --label-2: rgba(60, 60, 67, 0.6);
+    --label-3: rgba(60, 60, 67, 0.3);
+    --sep: rgba(60, 60, 67, 0.16);
+    --fill: rgba(118, 118, 128, 0.12);
+    --fill-2: rgba(118, 118, 128, 0.2);
+    --blue: #007aff;
+    --green: #34c759;
+    --red: #ff3b30;
+    --orange: #ff9500;
+    --ai: #5856d6;
+    --ai-soft: rgba(88, 86, 214, 0.1);
+    --shadow-card: 0 10px 30px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.05);
+    --ease: cubic-bezier(0.32, 0.72, 0, 1);
+    --r-card: 14px;
+    --r-btn: 12px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000;
+      --sidebar: rgba(28, 28, 30, 0.72);
+      --card: #1c1c1e;
+      --card-2: #2c2c2e;
+      --label: #ffffff;
+      --label-2: rgba(235, 235, 245, 0.6);
+      --label-3: rgba(235, 235, 245, 0.3);
+      --sep: rgba(84, 84, 88, 0.6);
+      --fill: rgba(118, 118, 128, 0.24);
+      --fill-2: rgba(118, 118, 128, 0.36);
+      --blue: #0a84ff;
+      --green: #30d158;
+      --ai: #7d7aff;
+      --ai-soft: rgba(125, 122, 255, 0.16);
+      --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 26px 20px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    background: #e8e8ee;
+    color: var(--label);
+    font-family: -apple-system, "SF Pro Text", "PingFang SC", "Microsoft YaHei UI",
+      "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body { background: #0b0b0d; }
+  }
+
+  /* ------------- 设计稿外壳（非应用内元素） ------------- */
+
+  .mock-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.7);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .mock-bar { background: rgba(28, 28, 30, 0.8); }
+  }
+
+  .mock-tab {
+    height: 32px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--label-2);
+    font-size: 12.5px;
+    font-weight: 590;
+    cursor: pointer;
+    transition: background 0.18s var(--ease), color 0.18s var(--ease);
+  }
+
+  .mock-tab[aria-selected="true"] {
+    background: var(--card);
+    color: var(--label);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+
+  .win {
+    position: relative;
+    width: 1080px;
+    height: 740px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--bg);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  }
+
+  /* ------------- 标题栏 ------------- */
+
+  .titlebar {
+    flex: none;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 16px;
+    background: var(--sidebar);
+    backdrop-filter: blur(24px) saturate(180%);
+    border-bottom: 1px solid var(--sep);
+  }
+
+  .traffic { display: flex; gap: 8px; }
+
+  .dot {
+    width: 13px; height: 13px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+  }
+
+  .dot svg {
+    width: 9px; height: 9px;
+    fill: none;
+    stroke: rgba(0, 0, 0, 0.5);
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    opacity: 0;
+  }
+
+  .traffic:hover .dot svg { opacity: 1; }
+  .dot.close { background: #ff5f57; }
+  .dot.min { background: #febc2e; }
+  .dot.max { background: #28c840; }
+
+  .app-title {
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0.85;
+  }
+
+  .trail {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .ai-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: var(--ai-soft);
+    color: var(--ai);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .ai-chip i {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+  }
+
+  .version { font-size: 11px; color: var(--label-3); }
+
+  /* ------------- 步骤条 ------------- */
+
+  .steps {
+    flex: none;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 16px;
+    background: var(--sidebar);
+    backdrop-filter: blur(24px) saturate(180%);
+    border-bottom: 1px solid var(--sep);
+  }
+
+  .step {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 12px 0 6px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--label-2);
+    font-size: 12.5px;
+    font-weight: 590;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.18s var(--ease), color 0.18s var(--ease);
+  }
+
+  .step b {
+    width: 20px; height: 20px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--fill);
+    color: var(--label-2);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .step[aria-current="step"] {
+    background: var(--blue);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(0, 122, 255, 0.32);
+  }
+
+  .step[aria-current="step"] b { background: rgba(255, 255, 255, 0.24); color: #fff; }
+
+  .step.done b { background: var(--green); color: #fff; }
+
+  .step-sep {
+    width: 14px; height: 1px;
+    flex: none;
+    background: var(--sep);
+  }
+
+  .steps .spacer { flex: 1; }
+
+  /* ------------- 屏幕与布局 ------------- */
+
+  .screen {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+  }
+  .win[data-screen="s1"] .screen[data-pane="s1"],
+  .win[data-screen="s2"] .screen[data-pane="s2"],
+  .win[data-screen="s3"] .screen[data-pane="s3"],
+  .win[data-screen="s4"] .screen[data-pane="s4"],
+  .win[data-screen="s5"] .screen[data-pane="s5"] { display: flex; }
+
+  /* 设置抽屉盖在提示词工作台之上，模拟真实模态 */
+  .win[data-screen="s5"] .screen[data-pane="s2"] { display: flex; }
+
+  .screen[data-pane="s5"] {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+  }
+
+  .cols { display: grid; min-height: 0; flex: 1; }
+
+  .screen[data-pane="s1"] .cols { grid-template-columns: 262px 1fr; }
+  .screen[data-pane="s2"] .cols { grid-template-columns: 288px 1fr 232px; }
+  .screen[data-pane="s3"] .cols { grid-template-columns: 1fr 320px; }
+  .screen[data-pane="s4"] .cols { grid-template-columns: 262px 1fr; }
+
+  /* ------------- 左侧栏 ------------- */
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--sidebar);
+    backdrop-filter: blur(24px) saturate(180%);
+    border-right: 1px solid var(--sep);
+  }
+
+  .side-head {
+    flex: none;
+    height: 52px;
+    padding: 0 12px 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .side-head h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .side-head .head-actions { margin-left: auto; display: flex; gap: 6px; }
+
+  .icon-btn {
+    width: 28px; height: 28px;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--label-2);
+    cursor: pointer;
+  }
+
+  .icon-btn:hover { background: var(--fill); color: var(--label); }
+  .icon-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  .add-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 8px;
+    background: var(--blue);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .add-btn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+
+  .scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 10px 10px; }
+
+  .group-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 12px 6px 6px;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    color: var(--label-3);
+    text-transform: uppercase;
+  }
+
+  .group-label span { margin-left: auto; letter-spacing: 0; font-weight: 500; }
+
+  .thumb-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  .thumb-row:hover { background: var(--fill); }
+
+  .thumb-row.active {
+    background: rgba(0, 122, 255, 0.12);
+    box-shadow: inset 0 0 0 1px rgba(0, 122, 255, 0.28);
+  }
+
+  .thumb {
+    flex: none;
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #f6f3ee;
+    position: relative;
+  }
+
+  .thumb::before,
+  .thumb::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .thumb::before {
+    top: 22%;
+    width: 44%; height: 40%;
+    border-radius: 50%;
+    background: #d9c3a5;
+  }
+
+  .thumb::after {
+    top: 54%;
+    width: 56%; height: 38%;
+    border-radius: 12px 12px 8px 8px;
+    background: #c9b191;
+  }
+
+  .thumb.alt::before { background: #e2d6c6; }
+  .thumb.alt::after { background: #cdbca4; }
+  .thumb.alt2::before { background: #cfd6dd; }
+  .thumb.alt2::after { background: #b6c0c9; }
+
+  .thumb-meta { min-width: 0; flex: 1; }
+
+  .thumb-name {
+    font-size: 12px;
+    font-weight: 550;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .thumb-sub { font-size: 10.5px; color: var(--label-3); }
+
+  .tag {
+    flex: none;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--ai-soft);
+    color: var(--ai);
+    font-size: 10px;
+    font-weight: 650;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .tag.gray { background: var(--fill); color: var(--label-2); }
+
+  .side-foot {
+    flex: none;
+    height: 44px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    font-size: 11.5px;
+    color: var(--label-2);
+    border-top: 1px solid var(--sep);
+  }
+
+  .side-foot .link-btn { margin-left: auto; }
+
+  .link-btn {
+    border: none;
+    background: transparent;
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 550;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  /* ------------- 主区通用 ------------- */
+
+  .main {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .main-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 14px 16px 8px;
+  }
+
+  .group-title {
+    margin: 14px 2px 7px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--label-3);
+    letter-spacing: 0.03em;
+  }
+
+  .group-title:first-child { margin-top: 0; }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+
+  .card-pad { padding: 12px 14px; }
+
+  .card-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--sep);
+  }
+
+  .card-row:first-child { border-top: none; }
+
+  .row-label { font-size: 12.5px; color: var(--label-2); }
+  .row-value { font-size: 12.5px; }
+  .row-sub { font-size: 11px; color: var(--label-3); }
+  .row-block { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+
+  .segmented {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    background: var(--fill);
+    border-radius: 10px;
+  }
+
+  .segmented button {
+    flex: 1;
+    height: 34px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--label-2);
+    font-size: 12.5px;
+    font-weight: 550;
+    cursor: pointer;
+  }
+
+  .segmented button[aria-checked="true"] {
+    background: var(--card);
+    color: var(--label);
+    font-weight: 620;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+
+  .segmented .sub { display: block; font-size: 10px; font-weight: 400; color: var(--label-3); }
+
+  .text-field {
+    flex: 1;
+    height: 32px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 8px;
+    background: var(--fill);
+    color: var(--label);
+    font: inherit;
+    font-size: 12.5px;
+    outline: none;
+  }
+
+  .text-field:focus { box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.28); }
+
+  .switch {
+    flex: none;
+    width: 44px; height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: var(--fill-2);
+    position: relative;
+    cursor: pointer;
+  }
+
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  }
+
+  .switch.on { background: var(--green); }
+  .switch.on::after { left: 20px; }
+
+  .actionbar {
+    flex: none;
+    height: 74px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--sidebar);
+    backdrop-filter: blur(24px) saturate(180%);
+    border-top: 1px solid var(--sep);
+  }
+
+  .btn {
+    height: 40px;
+    padding: 0 16px;
+    border: none;
+    border-radius: var(--r-btn);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .btn-primary {
+    flex: 1;
+    height: 42px;
+    border: none;
+    border-radius: 12px;
+    background: var(--blue);
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 650;
+    box-shadow: 0 8px 20px rgba(0, 122, 255, 0.26);
+    cursor: pointer;
+  }
+
+  .btn-ghost {
+    height: 42px;
+    padding: 0 18px;
+    border: none;
+    border-radius: 12px;
+    background: var(--fill);
+    color: var(--label);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .btn-ai {
+    background: var(--ai);
+    box-shadow: 0 8px 20px rgba(88, 86, 214, 0.28);
+  }
+
+  .action-hint {
+    flex: 1;
+    font-size: 11.5px;
+    color: var(--label-3);
+  }
+
+  /* ------------- 预览卡 ------------- */
+
+  .preview-card {
+    position: relative;
+    flex: none;
+    height: 296px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--r-card);
+    background: #fff;
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .preview-card { background: #1c1c1e; }
+    .poster { background: #f7f5f1; }
+  }
+
+  .poster {
+    width: 236px;
+    height: 236px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: #fbfaf8;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+  }
+
+  .poster .brand-en {
+    margin-top: 14px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 20px;
+    letter-spacing: 4px;
+    color: #111110;
+  }
+
+  .poster .brand-cn {
+    margin-top: 3px;
+    font-size: 7.5px;
+    letter-spacing: 2.6px;
+    color: #1a1a18;
+  }
+
+  .poster .photo {
+    width: 194px;
+    height: 172px;
+    margin-top: 10px;
+    position: relative;
+    background: linear-gradient(180deg, #f4efe7 0%, #ece4d7 100%);
+    overflow: hidden;
+  }
+
+  .poster .photo::before {
+    content: "";
+    position: absolute;
+    left: 50%; top: 24%;
+    width: 76px; height: 66px;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 32%, #e4d2b6, #cdb18c);
+  }
+
+  .poster .photo::after {
+    content: "";
+    position: absolute;
+    left: 50%; top: 56%;
+    width: 108px; height: 84px;
+    transform: translateX(-50%);
+    border-radius: 34px 34px 26px 26px;
+    background: linear-gradient(180deg, #ddc8a8, #c3a883);
+  }
+
+  .preview-badge {
+    position: absolute;
+    left: 12px; bottom: 10px;
+    font-size: 10.5px;
+    color: var(--label-3);
+  }
+
+  .preview-zoom {
+    position: absolute;
+    right: 12px; bottom: 10px;
+    width: 30px; height: 30px;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 9px;
+    background: var(--fill);
+    color: var(--label-2);
+    cursor: pointer;
+  }
+
+  .preview-zoom svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+
+  /* ------------- 商品信息卡 ------------- */
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--sep);
+  }
+
+  .info-cell {
+    padding: 9px 12px 10px;
+    background: var(--card);
+  }
+
+  .info-cell dt {
+    font-size: 10.5px;
+    color: var(--label-3);
+  }
+
+  .info-cell dd {
+    margin: 2px 0 0;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .info-cell dd.empty { color: var(--label-3); }
+
+  /* ------------- 提示词工作台 ------------- */
+
+  .pane {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-right: 1px solid var(--sep);
+  }
+
+  .pane:last-child { border-right: none; }
+
+  .pane-head {
+    flex: none;
+    height: 46px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    border-bottom: 1px solid var(--sep);
+  }
+
+  .pane-head .meta { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--label-3); }
+
+  .pane-body { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
+
+  .skill-card {
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: var(--ai-soft);
+    box-shadow: inset 0 0 0 1px rgba(88, 86, 214, 0.22);
+  }
+
+  .skill-card .skill-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--label);
+  }
+
+  .skill-card .skill-desc {
+    margin: 5px 0 0;
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--label-2);
+  }
+
+  .skill-card .skill-ops {
+    margin-top: 9px;
+    display: flex;
+    gap: 10px;
+  }
+
+  .skill-card .link-btn { font-size: 11.5px; }
+
+  .pick-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+    border-radius: 9px;
+  }
+
+  .pick-row:hover { background: var(--fill); }
+
+  .check {
+    flex: none;
+    width: 16px; height: 16px;
+    border-radius: 5px;
+    background: var(--blue);
+    position: relative;
+  }
+
+  .check::after {
+    content: "";
+    position: absolute;
+    left: 4.5px; top: 3px;
+    width: 6px; height: 8px;
+    border: solid #fff;
+    border-width: 0 1.8px 1.8px 0;
+    transform: rotate(42deg);
+  }
+
+  .check.off { background: var(--fill-2); }
+  .check.off::after { display: none; }
+
+  .pin {
+    flex: none;
+    height: 18px;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 6px;
+    background: var(--fill);
+    color: var(--label-2);
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  .pin.on { background: var(--blue); color: #fff; }
+
+  .budget {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 14px 0 6px;
+  }
+
+  .ring {
+    width: 92px; height: 92px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: conic-gradient(var(--blue) 0 84%, var(--fill) 84% 100%);
+  }
+
+  .ring-in {
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    background: var(--card);
+    display: grid;
+    place-items: center;
+    text-align: center;
+  }
+
+  .ring-num { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .ring-cap { font-size: 9.5px; color: var(--label-3); }
+
+  .budget-note { font-size: 10.5px; color: var(--label-2); text-align: center; line-height: 1.5; }
+
+  .kv {
+    display: flex;
+    align-items: center;
+    height: 30px;
+    padding: 0 2px;
+    font-size: 11.5px;
+    border-top: 1px solid var(--sep);
+  }
+
+  .kv:first-child { border-top: none; }
+  .kv span { color: var(--label-2); }
+  .kv b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .seg-card {
+    margin-bottom: 8px;
+    border-radius: 11px;
+    background: var(--card);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+
+  .seg-card.anchor { box-shadow: var(--shadow-card), inset 3px 0 0 var(--ai); }
+
+  .seg-card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 8px 13px;
+    border-bottom: 1px solid var(--sep);
+  }
+
+  .seg-name { font-size: 12px; font-weight: 650; }
+  .seg-kind {
+    height: 17px;
+    padding: 0 5px;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 5px;
+    background: var(--fill);
+    color: var(--label-2);
+    font-size: 9.5px;
+    font-weight: 600;
+  }
+
+  .seg-count {
+    margin-left: auto;
+    font-size: 10.5px;
+    color: var(--label-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .seg-body {
+    margin: 0;
+    padding: 9px 13px 11px;
+    font-size: 11.5px;
+    line-height: 1.62;
+    color: var(--label-2);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .seg-body em {
+    font-style: normal;
+    color: var(--label);
+    background: rgba(0, 122, 255, 0.1);
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+
+  .copy-btn {
+    flex: none;
+    width: 24px; height: 24px;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--label-3);
+    cursor: pointer;
+  }
+
+  .copy-btn:hover { background: var(--fill); color: var(--label); }
+  .copy-btn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+
+  .editor-toolbar {
+    flex: none;
+    height: 46px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--sep);
+  }
+
+  .chip {
+    flex: none;
+    height: 24px;
+    padding: 0 9px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: none;
+    border-radius: 7px;
+    background: var(--fill);
+    color: var(--label-2);
+    font-size: 11px;
+    font-weight: 550;
+    cursor: pointer;
+  }
+
+  .chip.on { background: var(--blue); color: #fff; }
+
+  .chip.warn { background: rgba(255, 149, 0, 0.16); color: #c76a00; }
+
+  @media (prefers-color-scheme: dark) {
+    .chip.warn { color: #ffb340; }
+  }
+
+  /* ------------- 生成图片屏 ------------- */
+
+  .notice {
+    display: flex;
+    gap: 9px;
+    align-items: flex-start;
+    margin: 12px 16px 0;
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: rgba(255, 149, 0, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(255, 149, 0, 0.22);
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--label-2);
+  }
+
+  .notice svg { flex: none; width: 15px; height: 15px; margin-top: 1px; fill: none; stroke: var(--orange); stroke-width: 1.7; stroke-linecap: round; }
+  .notice b { color: var(--label); font-weight: 650; }
+
+  .prompt-readonly {
+    margin: 12px 16px;
+    padding: 14px 16px;
+    border-radius: var(--r-card);
+    background: var(--card);
+    box-shadow: var(--shadow-card);
+    font-size: 12px;
+    line-height: 1.62;
+    color: var(--label-2);
+    overflow: auto;
+  }
+
+  .prompt-readonly h4 {
+    margin: 0 0 8px;
+    font-size: 12.5px;
+    color: var(--label);
+  }
+
+  .prompt-readonly strong { color: var(--label); font-weight: 650; }
+  .prompt-readonly p { margin: 0 0 7px; }
+  .prompt-readonly p:last-child { margin-bottom: 0; }
+
+  /* 阶段清单 */
+  .stage-list { display: flex; flex-direction: column; gap: 1px; }
+
+  .stage-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    padding: 0 6px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    color: var(--label-2);
+  }
+
+  .stage-item b {
+    flex: none;
+    width: 16px; height: 16px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--fill);
+    color: var(--label-3);
+    font-size: 9.5px;
+    font-weight: 700;
+  }
+
+  .stage-item i {
+    margin-left: auto;
+    font-style: normal;
+    font-size: 9.5px;
+    color: var(--label-3);
+  }
+
+  .stage-item.done b { background: var(--green); color: #fff; }
+  .stage-item.done i { color: var(--green); }
+  .stage-item.now { background: rgba(0, 122, 255, 0.1); color: var(--blue); font-weight: 620; }
+  .stage-item.now b { background: var(--blue); color: #fff; }
+
+  /* 证据账本 */
+  .ledger { width: 100%; border-collapse: collapse; font-size: 11px; }
+
+  .ledger th {
+    padding: 7px 8px;
+    text-align: left;
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    color: var(--label-3);
+    border-bottom: 1px solid var(--sep);
+  }
+
+  .ledger td {
+    padding: 8px;
+    border-bottom: 1px solid var(--sep);
+    vertical-align: top;
+    color: var(--label-2);
+    line-height: 1.5;
+  }
+
+  .ledger tr:last-child td { border-bottom: none; }
+  .ledger td:first-child { color: var(--label); font-weight: 600; }
+
+  .state {
+    display: inline-flex;
+    align-items: center;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: 5px;
+    font-size: 9.5px;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .state.ok { background: rgba(52, 199, 89, 0.16); color: #1d8a3c; }
+  .state.ref { background: rgba(0, 122, 255, 0.12); color: var(--blue); }
+  .state.todo { background: rgba(255, 149, 0, 0.16); color: #c76a00; }
+  .state.no { background: rgba(255, 59, 48, 0.14); color: var(--red); }
+
+  @media (prefers-color-scheme: dark) {
+    .state.ok { color: #4ad06a; }
+    .state.todo { color: #ffb340; }
+  }
+
+  /* 质量门 */
+  .gate-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 27px;
+    font-size: 11px;
+    border-top: 1px solid var(--sep);
+  }
+
+  .gate-row:first-child { border-top: none; }
+  .gate-name { flex: none; width: 62px; color: var(--label-2); }
+
+  .gate-bar {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--fill);
+    overflow: hidden;
+  }
+
+  .gate-bar i { display: block; height: 100%; border-radius: 2px; background: var(--green); }
+
+  .gate-score {
+    flex: none;
+    width: 20px;
+    text-align: right;
+    font-weight: 650;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .gate-row.warn .gate-bar i { background: var(--orange); }
+  .gate-row.fail .gate-bar i { background: var(--red); }
+  .gate-row.fail .gate-score { color: var(--red); }
+
+  .blocker {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: rgba(255, 59, 48, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(255, 59, 48, 0.2);
+    font-size: 10.5px;
+    line-height: 1.55;
+    color: var(--label-2);
+  }
+
+  .blocker b { color: var(--red); }
+
+  .drop {
+    margin-top: 4px;
+    padding: 22px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    border: 1.5px dashed var(--fill-2);
+    border-radius: 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.18s var(--ease), background 0.18s var(--ease);
+  }
+
+  .drop:hover { border-color: var(--blue); background: rgba(0, 122, 255, 0.05); }
+  .drop svg { width: 24px; height: 24px; fill: none; stroke: var(--label-3); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .drop p { margin: 0; font-size: 11.5px; color: var(--label-2); }
+  .drop small { font-size: 10px; color: var(--label-3); }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .result {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 9px;
+    overflow: hidden;
+    background: #f6f3ee;
+    box-shadow: inset 0 0 0 1px var(--sep);
+  }
+
+  .result::before,
+  .result::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .result::before {
+    top: 22%; width: 44%; height: 40%;
+    border-radius: 50%;
+    background: #d9c3a5;
+  }
+
+  .result::after {
+    top: 54%; width: 56%; height: 38%;
+    border-radius: 12px 12px 8px 8px;
+    background: #c9b191;
+  }
+
+  .result .fname {
+    position: absolute;
+    left: 4px; bottom: 4px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 8.5px;
+    font-weight: 600;
+    z-index: 2;
+  }
+
+  .result.empty-tile {
+    display: grid;
+    place-items: center;
+    background: var(--card-2);
+    box-shadow: inset 0 0 0 1px var(--sep);
+    color: var(--label-3);
+    font-size: 10.5px;
+  }
+
+  .result.empty-tile::before,
+  .result.empty-tile::after { display: none; }
+
+  .path-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    font-size: 10.5px;
+    color: var(--label-3);
+  }
+
+  .path-row code {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: inherit;
+  }
+
+  /* ------------- 设置抽屉 ------------- */
+
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.24);
+    backdrop-filter: blur(1px);
+  }
+
+  .drawer {
+    position: absolute;
+    top: 0; right: 0; bottom: 0;
+    width: 452px;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    box-shadow: -24px 0 60px rgba(0, 0, 0, 0.18);
+  }
+
+  .drawer-head {
+    flex: none;
+    height: 62px;
+    padding: 0 14px 0 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--sep);
+    background: var(--sidebar);
+  }
+
+  .drawer-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+  .drawer-head p { margin: 2px 0 0; font-size: 11px; color: var(--label-3); }
+  .drawer-head .icon-btn { margin-left: auto; }
+
+  .drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 18px; }
+
+  .set-section { margin-bottom: 16px; }
+
+  .set-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 4px 8px;
+  }
+
+  .set-head .badge {
+    width: 26px; height: 26px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--ai-soft);
+    color: var(--ai);
+  }
+
+  .set-head .badge svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .set-head h3 { margin: 0; font-size: 12.5px; font-weight: 650; }
+  .set-head p { margin: 1px 0 0; font-size: 10.5px; color: var(--label-3); }
+
+  .provider {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  .provider + .provider { border-top: 1px solid var(--sep); }
+  .provider .radio {
+    flex: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--fill-2);
+  }
+  .provider.on .radio { background: var(--blue); box-shadow: inset 0 0 0 4px var(--card); }
+  .provider .p-name { font-size: 12.5px; font-weight: 600; }
+  .provider .p-desc { font-size: 10.5px; color: var(--label-3); }
+  .provider .p-state { margin-left: auto; font-size: 10.5px; color: var(--green); font-weight: 600; }
+
+  .field { display: block; margin-top: 10px; }
+  .field-label { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--label-2); margin-bottom: 5px; }
+  .field-label em { font-style: normal; font-size: 10px; color: var(--label-3); }
+
+  .input {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 9px;
+    background: var(--fill);
+    color: var(--label);
+    font: inherit;
+    font-size: 12.5px;
+    outline: none;
+  }
+
+  .input:focus { box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.28); }
+
+  .select-row {
+    display: flex;
+    gap: 6px;
+  }
+
+  .select {
+    flex: 1;
+    height: 34px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 9px;
+    background: var(--fill);
+    color: var(--label);
+    font: inherit;
+    font-size: 12.5px;
+  }
+
+  .test-row {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .test-row span { font-size: 10.5px; color: var(--green); }
+
+  .skill-list { display: flex; flex-direction: column; }
+
+  .skill-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-top: 1px solid var(--sep);
+  }
+
+  .skill-item:first-child { border-top: none; }
+  .skill-item .s-name { font-size: 12px; font-weight: 600; }
+  .skill-item .s-sub { font-size: 10px; color: var(--label-3); }
+  .skill-item .s-body { flex: 1; min-width: 0; }
+
+  .drawer-foot {
+    flex: none;
+    height: 62px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-top: 1px solid var(--sep);
+    background: var(--sidebar);
+  }
+
+  .drawer-foot p { flex: 1; margin: 0; font-size: 10.5px; color: var(--label-3); line-height: 1.5; }
+
+  .drawer-foot .btn { height: 34px; font-size: 12.5px; }
+  .drawer-foot .btn-primary { flex: none; height: 34px; padding: 0 20px; box-shadow: none; }
+
+  .foot-note {
+    width: 1080px;
+    font-size: 11.5px;
+    line-height: 1.7;
+    color: #6b6b74;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .foot-note { color: rgba(235, 235, 245, 0.5); }
+  }
+</style>
+</head>
+<body>
+  <div class="mock-bar" role="tablist" aria-label="设计稿屏幕">
+    <button class="mock-tab" role="tab" data-target="s1" aria-selected="true">① 素材与开工问卷</button>
+    <button class="mock-tab" role="tab" data-target="s2" aria-selected="false">② 视觉策划与证据</button>
+    <button class="mock-tab" role="tab" data-target="s3" aria-selected="false">③ 集梦生成与回填</button>
+    <button class="mock-tab" role="tab" data-target="s4" aria-selected="false">④ 套版出图</button>
+    <button class="mock-tab" role="tab" data-target="s5" aria-selected="false">⑤ 设置抽屉</button>
+  </div>
+
+  <div class="win" data-screen="s1">
+    <header class="titlebar">
+      <div class="traffic">
+        <span class="dot close"><svg viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" /></svg></span>
+        <span class="dot min"><svg viewBox="0 0 10 10"><path d="M2.5 5h5" /></svg></span>
+        <span class="dot max"><svg viewBox="0 0 10 10"><path d="M2.8 2.8h4.4v4.4z" /></svg></span>
+      </div>
+      <div class="app-title">LUMIMO 商品图工作台</div>
+      <div class="trail">
+        <span class="ai-chip"><i></i>WorkBuddy · Deepseek-V4</span>
+        <span class="version">v1.1.0</span>
+      </div>
+    </header>
+
+    <nav class="steps" aria-label="工作流程">
+      <button class="step" aria-current="step"><b>1</b>素材</button>
+      <i class="step-sep"></i>
+      <button class="step"><b>2</b>视觉策划</button>
+      <i class="step-sep"></i>
+      <button class="step"><b>3</b>生成图片</button>
+      <i class="step-sep"></i>
+      <button class="step"><b>4</b>套版出图</button>
+      <i class="spacer"></i>
+      <span class="ai-chip" style="background:var(--fill);color:var(--label-2)">提示词 1,684 / 2,000 字</span>
+    </nav>
+
+    <!-- ================= 屏幕 1 ================= -->
+    <section class="screen" data-pane="s1">
+      <div class="cols">
+        <aside class="side">
+          <div class="side-head">
+            <h1>素材</h1>
+            <div class="head-actions">
+              <button class="icon-btn" aria-label="选择文件夹">
+                <svg viewBox="0 0 20 20"><path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h3.2l1.5 1.8H16a1.5 1.5 0 0 1 1.5 1.5v7.2A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z" /></svg>
+              </button>
+              <button class="add-btn"><svg viewBox="0 0 20 20"><path d="M10 4.2v11.6M4.2 10h11.6" /></svg>添加</button>
+            </div>
+          </div>
+          <div class="scroll">
+            <p class="group-label">SKU 原图<span>3</span></p>
+            <div class="thumb-row active">
+              <span class="thumb"></span>
+              <div class="thumb-meta">
+                <div class="thumb-name">小熊.jpg</div>
+                <div class="thumb-sub">1600 × 1600 · 主参考</div>
+              </div>
+              <span class="tag">主图</span>
+            </div>
+            <div class="thumb-row">
+              <span class="thumb alt"></span>
+              <div class="thumb-meta">
+                <div class="thumb-name">小熊-侧面.jpg</div>
+                <div class="thumb-sub">1600 × 1600</div>
+              </div>
+            </div>
+            <div class="thumb-row">
+              <span class="thumb alt2"></span>
+              <div class="thumb-meta">
+                <div class="thumb-name">小熊-包装.jpg</div>
+                <div class="thumb-sub">1200 × 1200</div>
+              </div>
+            </div>
+
+            <p class="group-label">AI 生成<span>3</span></p>
+            <div class="thumb-row">
+              <span class="thumb alt"></span>
+              <div class="thumb-meta">
+                <div class="thumb-name">main-01.png</div>
+                <div class="thumb-sub">集梦 · 1:1 · 2K</div>
+              </div>
+              <span class="tag gray">待套版</span>
+            </div>
+            <div class="thumb-row">
+              <span class="thumb alt2"></span>
+              <div class="thumb-meta">
+                <div class="thumb-name">detail-01.png</div>
+                <div class="thumb-sub">集梦 · 3:4 · 2K</div>
+              </div>
+              <span class="tag gray">待套版</span>
+            </div>
+            <div class="thumb-row">
+              <span class="thumb"></span>
+              <div class="thumb-meta">
+                <div class="thumb-name">detail-02.png</div>
+                <div class="thumb-sub">集梦 · 3:4 · 2K</div>
+              </div>
+              <span class="tag gray">待套版</span>
+            </div>
+          </div>
+          <div class="side-foot">6 张<button class="link-btn">清空</button></div>
+        </aside>
+
+        <div class="main">
+          <div class="main-scroll">
+            <div class="preview-card">
+              <div class="poster">
+                <div class="brand-en">LUMIMO</div>
+                <div class="brand-cn">露米杂货铺</div>
+                <div class="photo"></div>
+              </div>
+              <span class="preview-badge">1600 × 1600</span>
+              <button class="preview-zoom" aria-label="放大查看">
+                <svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.4" /><path d="M13.2 13.2L17 17M9 6.6v4.8M6.6 9h4.8" /></svg>
+              </button>
+            </div>
+
+            <p class="group-title">开工问卷 · Step 0</p>
+            <div class="card">
+              <dl class="info-grid">
+                <div class="info-cell"><dt>商品名称 <span style="color:var(--red)">*</span></dt><dd>奶油熊公仔</dd></div>
+                <div class="info-cell"><dt>平台 / 市场</dt><dd>淘宝</dd></div>
+                <div class="info-cell"><dt>产出范围</dt><dd>主图 5 · 详情 3</dd></div>
+                <div class="info-cell"><dt>目标人群</dt><dd>18-28 岁女生</dd></div>
+                <div class="info-cell"><dt>核心卖点</dt><dd>奶油配色、可机洗</dd></div>
+                <div class="info-cell"><dt>风格与调性</dt><dd>生活感 · 低饱和</dd></div>
+                <div class="info-cell"><dt>图内文字</dt><dd>留白，后期叠字</dd></div>
+                <div class="info-cell"><dt>必须保留 / 禁止</dt><dd class="empty">未填写</dd></div>
+                <div class="info-cell"><dt>参考资料</dt><dd class="empty">未上传资质</dd></div>
+              </dl>
+              <div class="card-row">
+                <span class="row-sub">名称与平台必填；卖点缺洗标、检测时技能会转中性表达</span>
+                <span class="tag" style="background:rgba(255,149,0,.16);color:#c76a00">2 项待补</span>
+              </div>
+            </div>
+
+            <p class="group-title">模板</p>
+            <div class="card card-pad">
+              <div class="segmented" role="radiogroup" aria-label="选择模板">
+                <button role="radio" aria-checked="true">淘宝主图<span class="sub">1600 × 1600</span></button>
+                <button role="radio" aria-checked="false">详情图<span class="sub">750 × 1080</span></button>
+                <button role="radio" aria-checked="false">详情宽版<span class="sub">750 × 1080</span></button>
+              </div>
+            </div>
+
+            <p class="group-title">填充方式</p>
+            <div class="card card-pad">
+              <div class="segmented" role="radiogroup" aria-label="选择填充方式">
+                <button role="radio" aria-checked="true">跟随模板</button>
+                <button role="radio" aria-checked="false">裁切填满</button>
+                <button role="radio" aria-checked="false">完整放入</button>
+              </div>
+            </div>
+
+            <p class="group-title">输出</p>
+            <div class="card">
+              <div class="card-row">
+                <span class="row-label">命名规则</span>
+                <input class="text-field" value="{stem}" aria-label="命名规则" />
+              </div>
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-label">图片来源</span>
+                  <span class="row-sub">原图 / AI 生成图，可混选</span>
+                </div>
+                <div class="segmented" style="width:200px" role="radiogroup">
+                  <button role="radio" aria-checked="false">原图</button>
+                  <button role="radio" aria-checked="true">AI 生成</button>
+                </div>
+              </div>
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-label">出图文件夹</span>
+                  <span class="row-value">C:\Users\duank\Pictures\出图</span>
+                </div>
+                <button class="link-btn">更改</button>
+                <button class="link-btn">打开</button>
+              </div>
+              <div class="card-row">
+                <span class="row-label">跳过已存在的文件</span>
+                <button class="switch on" role="switch" aria-checked="true" style="margin-left:auto"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="actionbar">
+            <button class="btn-ghost">保存素材信息</button>
+            <button class="btn-primary">下一步 · 视觉策划</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 屏幕 2 ================= -->
+    <section class="screen" data-pane="s2">
+      <div class="cols">
+        <div class="pane">
+          <div class="pane-head">技能与阶段<span class="meta">Step 2 / 7</span></div>
+          <div class="pane-body">
+            <div class="skill-card">
+              <div class="skill-top">
+                <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" style="color:var(--ai)">
+                  <path d="M10 2.6l1.9 4.4 4.4 1.9-4.4 1.9L10 15.2l-1.9-4.4L3.7 8.9l4.4-1.9z" />
+                </svg>
+                电商视觉策划与执行
+              </div>
+              <p class="skill-desc">v3.0 · 7 步流程。含 4 份 references、2 个脚本，已由本地等价实现替代，不执行外部代码。</p>
+              <div class="skill-ops">
+                <button class="link-btn">管理技能</button>
+                <button class="link-btn">阶段说明</button>
+                <button class="link-btn">查看源文件</button>
+              </div>
+            </div>
+
+            <p class="group-label" style="margin-left:2px">流程<span>2 / 7</span></p>
+            <div class="stage-list">
+              <div class="stage-item done"><b>0</b><span>开工问卷</span><i>9 / 9</i></div>
+              <div class="stage-item done"><b>1</b><span>证据账本</span><i>4 条</i></div>
+              <div class="stage-item now"><b>2</b><span>成交驱动力</span><i>进行中</i></div>
+              <div class="stage-item"><b>3</b><span>Style Lock</span></div>
+              <div class="stage-item"><b>4</b><span>Storyboard</span></div>
+              <div class="stage-item"><b>5</b><span>执行卡</span></div>
+              <div class="stage-item"><b>6</b><span>质量门</span><i>未过</i></div>
+            </div>
+
+            <div class="card" style="margin-top:12px">
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-label">商品名称</span>
+                  <span class="row-sub">奶油熊公仔 · 用户提供</span>
+                </div>
+                <span class="tag">已确认</span>
+              </div>
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-label">视觉理解</span>
+                  <span class="row-sub">未启用，用参考图 + 问卷</span>
+                </div>
+                <span class="tag gray">关闭</span>
+              </div>
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-label">主参考图</span>
+                  <span class="row-sub">小熊.jpg · 含包装标签 P2</span>
+                </div>
+                <button class="link-btn">更换</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="editor-toolbar">
+            <span class="chip on">证据账本</span>
+            <span class="chip">Style Lock</span>
+            <span class="chip">Storyboard</span>
+            <span class="chip">执行卡</span>
+            <span style="margin-left:auto"></span>
+            <span class="chip warn">2 条待补证</span>
+            <button class="chip" style="background:var(--ai);color:#fff">重新生成</button>
+          </div>
+          <div class="pane-body">
+            <div class="card">
+              <table class="ledger">
+                <thead>
+                  <tr><th>宣称 / 卖点</th><th>来源</th><th>状态</th><th>最终处理</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>奶油配色</td><td>产品原图</td>
+                    <td><span class="state ref">视觉观察</span></td>
+                    <td>只做画面描述，不进文案</td>
+                  </tr>
+                  <tr>
+                    <td>短毛绒 + 棉填充</td><td>包装标签 P2</td>
+                    <td><span class="state ok">已确认</span></td>
+                    <td>可使用，保留限定词</td>
+                  </tr>
+                  <tr>
+                    <td>可机洗</td><td>口述，无洗标</td>
+                    <td><span class="state todo">待补证</span></td>
+                    <td>改「按洗标说明清洁」</td>
+                  </tr>
+                  <tr>
+                    <td>母婴可用</td><td>无依据</td>
+                    <td><span class="state no">禁止</span></td>
+                    <td>整项删除，进待补清单</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="row-sub" style="margin:8px 2px 0">账本决定哪些卖点能进文案；待补证只能转中性表达，禁止项不进入任何卡片。</p>
+
+            <p class="seg-name" style="margin:14px 2px 6px">成交驱动力</p>
+            <div class="card" style="padding:10px 12px">
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                <span class="chip on">主 · 视觉/质感</span>
+                <span class="chip">辅 · 情绪/身份</span>
+                <span class="chip">痛点/效率</span>
+                <span class="chip">信任/证据</span>
+              </div>
+              <p class="row-sub" style="margin:9px 0 0">Top 3 购买理由：奶油配色（视觉）· 22 cm 抱感（参数）· 礼盒包装（情绪）</p>
+            </div>
+
+            <p class="seg-name" style="margin:14px 2px 6px">Storyboard</p>
+            <div class="seg-card">
+              <div class="seg-card-head">
+                <span class="seg-name">KV1 · Hero</span>
+                <span class="seg-kind">1:1 主图</span>
+                <span class="seg-count">标题 5 字</span>
+                <button class="copy-btn" aria-label="复制本段"><svg viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.8" /><path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" /></svg></button>
+              </div>
+              <p class="seg-body">先认出商品：<em>奶油熊公仔</em>。正面平视，商品占 72%，顶部 18% 文字安全区；文案 1 标题 + 1 副文案，卖点放第二层。</p>
+            </div>
+            <div class="seg-card">
+              <div class="seg-card-head">
+                <span class="seg-name">KV2 · Benefit</span>
+                <span class="seg-kind">1:1 主图</span>
+                <span class="seg-count">标题 7 字</span>
+                <button class="copy-btn" aria-label="复制本段"><svg viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.8" /><path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" /></svg></button>
+              </div>
+              <p class="seg-body">材质特写：短毛绒纤维与缝线走向，100mm 微距 f/5.6，侧逆光勾绒毛边缘；上方 20% 留白，不放数字标签。</p>
+            </div>
+            <div class="seg-card" style="border:1.5px dashed var(--fill-2);background:transparent;box-shadow:none">
+              <div class="seg-card-head" style="border:none">
+                <span class="seg-name" style="color:var(--label-3)">KV3 · Scene · 详情 02–03 待生成</span>
+                <span class="seg-count">Step 4 继续</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pane" style="background:transparent">
+          <div class="pane-head">质量门与预算<span class="meta">Step 6</span></div>
+          <div class="pane-body">
+            <p class="group-title" style="margin-top:0">五维自审 · 每项 ≥ 80</p>
+            <div class="card" style="padding:2px 10px">
+              <div class="gate-row">
+                <span class="gate-name">证据合规</span>
+                <span class="gate-bar"><i style="width:85%"></i></span>
+                <span class="gate-score">85</span>
+              </div>
+              <div class="gate-row">
+                <span class="gate-name">转化逻辑</span>
+                <span class="gate-bar"><i style="width:82%"></i></span>
+                <span class="gate-score">82</span>
+              </div>
+              <div class="gate-row fail">
+                <span class="gate-name">视觉层级</span>
+                <span class="gate-bar"><i style="width:74%"></i></span>
+                <span class="gate-score">74</span>
+              </div>
+              <div class="gate-row">
+                <span class="gate-name">一致性</span>
+                <span class="gate-bar"><i style="width:84%"></i></span>
+                <span class="gate-score">84</span>
+              </div>
+              <div class="gate-row">
+                <span class="gate-name">可执行性</span>
+                <span class="gate-bar"><i style="width:83%"></i></span>
+                <span class="gate-score">83</span>
+              </div>
+            </div>
+            <div class="blocker">
+              <b>未过线，禁止导出</b>：视觉层级 74 分，KV2 副文案 23 字超上限；另有 1 项合规阻断（母婴可用）。
+            </div>
+
+            <p class="group-title">字数预算</p>
+            <div class="budget" style="padding:2px 0 0">
+              <div class="ring" style="width:82px;height:82px">
+                <div class="ring-in" style="width:64px;height:64px">
+                  <div class="ring-num" style="font-size:15px">1,684</div>
+                  <div class="ring-cap">/ 2,000</div>
+                </div>
+              </div>
+              <p class="budget-note">交付文档总量 · 单卡 Prompt ≤ 300 字</p>
+            </div>
+
+            <p class="group-title">注入预算</p>
+            <div class="card" style="padding:0 12px">
+              <div class="kv"><span>技能正文</span><b>按阶段加载</b></div>
+              <div class="kv"><span>本次注入</span><b>9.2k 字</b></div>
+              <div class="kv"><span>references</span><b>1 / 4</b></div>
+            </div>
+            <p class="row-sub" style="margin:7px 2px 0">SKILL.md 共 38k 字，整包注入会挤爆上下文，只加载当前阶段与命中的引用。</p>
+
+            <p class="group-title">集梦参数</p>
+            <div class="card" style="padding:0 12px">
+              <div class="kv"><span>比例 / 张数</span><b>1:1 · 5</b></div>
+              <div class="kv"><span>参考图</span><b>小熊.jpg</b></div>
+            </div>
+
+            <p class="group-title">版本</p>
+            <div class="card">
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-value">v3 · 4 卡</span>
+                  <span class="row-sub">2 分钟前 · 当前</span>
+                </div>
+                <span class="tag">当前</span>
+              </div>
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-value">v2 · 3 卡</span>
+                  <span class="row-sub">8 分钟前</span>
+                </div>
+                <button class="link-btn">恢复</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actionbar">
+        <span class="action-hint">技能不执行脚本；导出须过质量门，未过线只能复制单卡草稿。</span>
+        <button class="btn-ghost">导出 .md</button>
+        <button class="btn-ghost">复制全部卡片</button>
+        <button class="btn-primary btn-ai" style="flex:none;padding:0 22px">继续 · 生成执行卡</button>
+      </div>
+    </section>
+
+    <!-- ================= 屏幕 3 ================= -->
+    <section class="screen" data-pane="s3">
+      <div class="cols">
+        <div class="main">
+          <div class="main-scroll">
+          <div class="notice" style="margin:0 0 12px">
+            <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2" /><path d="M10 6.4v4.2M10 13.6h.01" /></svg>
+            <div><b>每张卡都可单独复制粘贴到集梦。</b>集梦暂无开放接口，仍是「复制 → 生成 → 拖回」的手动闭环；回填后按卡片编号自动归档。</div>
+          </div>
+          <div class="prompt-readonly" style="margin:0">
+            <h4>KV1 — Hero｜奶油熊公仔 / 淘宝 <span style="font-weight:400;color:var(--label-3);font-size:11px">286 字 · 1:1</span></h4>
+            <p><strong>任务</strong>：先认出是毛绒公仔，卖点放第二层</p>
+            <p><strong>画面</strong>：纯白背景，正面平视略低机位，商品占 72%，顶部留 18% 文字安全区</p>
+            <p><strong>文案</strong>：标题「奶油熊公仔」5 字 · 副文案 1 条 9 字 · 数字标签 0 个</p>
+            <p><strong>文字渲染</strong>：留白排版，后期叠字（不让模型出字）</p>
+            <p><strong>Prompt</strong>：奶油色短毛绒公仔，坐姿，双臂抱浅棕小礼盒；纯白背景，正面平视，柔光箱 45°，f/8，50mm，焦点在缝线；顶部留白，不出现文字</p>
+            <p><strong>Negative</strong>：结构变形、改变配色、新增配件、宣传字、水印</p>
+            <p><strong>证据</strong>：材质「短毛绒 + 棉填充」来源包装标签 P2；「可机洗」待补证已删</p>
+          </div>
+          <div class="prompt-readonly" style="margin:12px 0 0">
+            <h4>KV2 — Benefit｜材质特写 <span style="font-weight:400;color:var(--label-3);font-size:11px">241 字 · 1:1</span></h4>
+            <p><strong>任务</strong>：把「短毛绒」翻译成能摸到的触感</p>
+            <p><strong>画面</strong>：100mm 微距，焦点在毛尖，侧逆光勾出绒毛透光边缘，背景奶白无缝</p>
+            <p><strong>文案</strong>：标题「短绒毛感」5 字 · 副文案 1 条 11 字 · 数字标签 0 个</p>
+            <p><strong>Prompt</strong>：短毛绒纤维与缝线走向特写，100mm 微距 f/5.6，侧逆光，奶白背景，上方留白</p>
+            <p><strong>Negative</strong>：塑料感、纤维结块、结构变形、宣传字</p>
+          </div>
+          <div class="card" style="margin:12px 0 0;background:transparent;box-shadow:none;border:1.5px dashed var(--fill-2);border-radius:12px">
+            <p style="margin:0;padding:12px;text-align:center;font-size:11.5px;color:var(--label-3)">KV3–KV5 · 详情 01–03 待在质量门通过后生成</p>
+          </div>
+          </div>
+        </div>
+
+        <div class="pane">
+          <div class="pane-head">生成结果回填<span class="meta">3 / 6</span></div>
+          <div class="pane-body">
+            <div class="drop">
+              <svg viewBox="0 0 24 24"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5" /><path d="M4 15.5v2.5A2 2 0 0 0 6 20h12a2 2 0 0 0 2-2v-2.5" /></svg>
+              <p>把集梦下载的图拖到这里</p>
+              <small>支持多选 · 按文件名自动匹配分镜</small>
+            </div>
+
+            <p class="group-label" style="margin-left:2px">已回填<span>3</span></p>
+            <div class="result-grid">
+              <div class="result"><span class="fname">main-01</span></div>
+              <div class="result"><span class="fname">main-02</span></div>
+              <div class="result"><span class="fname">detail-01</span></div>
+              <div class="result empty-tile">main-03</div>
+              <div class="result empty-tile">detail-02</div>
+              <div class="result empty-tile">scene-01</div>
+            </div>
+            <div class="path-row">
+              <code>C:\...\商品图\AI出图</code>
+              <button class="link-btn">打开</button>
+            </div>
+
+            <div class="card" style="margin-top:14px">
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-label">校验参考图一致性</span>
+                  <span class="row-sub">本地比对主色与轮廓，提示明显偏色</span>
+                </div>
+                <button class="switch on" role="switch" aria-checked="true"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actionbar">
+        <span class="action-hint">已回填 3 张，仍缺 3 张。也可先套版，稍后补充。</span>
+        <button class="btn-ghost">打开集梦</button>
+        <button class="btn-primary" style="flex:none;padding:0 26px">进入套版 · 用这 3 张</button>
+      </div>
+    </section>
+
+    <!-- ================= 屏幕 4 ================= -->
+    <section class="screen" data-pane="s4">
+      <div class="cols">
+        <aside class="side">
+          <div class="side-head">
+            <h1>待套版</h1>
+            <div class="head-actions">
+              <button class="add-btn"><svg viewBox="0 0 20 20"><path d="M10 4.2v11.6M4.2 10h11.6" /></svg>添加</button>
+            </div>
+          </div>
+          <div class="scroll">
+            <p class="group-label">AI 生成图<span>3</span></p>
+            <div class="thumb-row active">
+              <span class="thumb"></span>
+              <div class="thumb-meta">
+                <div class="thumb-name">main-01.png</div>
+                <div class="thumb-sub">1600 × 1600</div>
+              </div>
+              <span class="tag">主图</span>
+            </div>
+            <div class="thumb-row">
+              <span class="thumb alt"></span>
+              <div class="thumb-meta">
+                <div class="thumb-name">main-02.png</div>
+                <div class="thumb-sub">1600 × 1600</div>
+              </div>
+              <span class="tag">主图</span>
+            </div>
+            <div class="thumb-row">
+              <span class="thumb alt2"></span>
+              <div class="thumb-meta">
+                <div class="thumb-name">detail-01.png</div>
+                <div class="thumb-sub">1200 × 1600</div>
+              </div>
+              <span class="tag gray">详情</span>
+            </div>
+            <p class="group-label">原图<span>3</span></p>
+            <div class="thumb-row">
+              <span class="thumb alt"></span>
+              <div class="thumb-meta">
+                <div class="thumb-name">小熊.jpg</div>
+                <div class="thumb-sub">1600 × 1600</div>
+              </div>
+            </div>
+            <div class="thumb-row">
+              <span class="thumb alt2"></span>
+              <div class="thumb-meta">
+                <div class="thumb-name">小熊-侧面.jpg</div>
+                <div class="thumb-sub">1600 × 1600</div>
+              </div>
+            </div>
+          </div>
+          <div class="side-foot">6 张<button class="link-btn">清空</button></div>
+        </aside>
+
+        <div class="main">
+          <div class="main-scroll">
+            <div class="preview-card">
+              <div class="poster">
+                <div class="brand-en">LUMIMO</div>
+                <div class="brand-cn">露米杂货铺</div>
+                <div class="photo"></div>
+              </div>
+              <span class="preview-badge">1600 × 1600</span>
+              <button class="preview-zoom" aria-label="放大查看">
+                <svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.4" /><path d="M13.2 13.2L17 17M9 6.6v4.8M6.6 9h4.8" /></svg>
+              </button>
+            </div>
+
+            <p class="group-title">模板</p>
+            <div class="card card-pad">
+              <div class="segmented" role="radiogroup" aria-label="选择模板">
+                <button role="radio" aria-checked="true">淘宝主图<span class="sub">1600 × 1600</span></button>
+                <button role="radio" aria-checked="false">详情图<span class="sub">750 × 1080</span></button>
+                <button role="radio" aria-checked="false">详情宽版<span class="sub">750 × 1080</span></button>
+              </div>
+              <div class="card-row" style="margin:10px -14px -12px;border-top:1px solid var(--sep)">
+                <div class="row-block">
+                  <span class="row-label">模板外观</span>
+                  <span class="row-sub">品牌字、字号、相框、雾白渐变、背景色</span>
+                </div>
+                <button class="link-btn">编辑模板</button>
+              </div>
+            </div>
+
+            <p class="group-title">填充方式</p>
+            <div class="card card-pad">
+              <div class="segmented" role="radiogroup" aria-label="选择填充方式">
+                <button role="radio" aria-checked="true">跟随模板</button>
+                <button role="radio" aria-checked="false">裁切填满</button>
+                <button role="radio" aria-checked="false">完整放入</button>
+              </div>
+            </div>
+
+            <p class="group-title">输出</p>
+            <div class="card">
+              <div class="card-row">
+                <span class="row-label">命名规则</span>
+                <input class="text-field" value="{stem}" aria-label="命名规则" />
+              </div>
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-label">出图文件夹</span>
+                  <span class="row-value">C:\Users\duank\Pictures\出图</span>
+                </div>
+                <button class="link-btn">更改</button>
+                <button class="link-btn">打开</button>
+              </div>
+              <div class="card-row">
+                <span class="row-label">跳过已存在的文件</span>
+                <button class="switch on" role="switch" aria-checked="true" style="margin-left:auto"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="actionbar">
+            <button class="btn-ghost">仅导出主图</button>
+            <button class="btn-primary">开始生成</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 屏幕 5：设置抽屉 ================= -->
+    <section class="screen" data-pane="s5">
+      <div class="backdrop"></div>
+      <div class="drawer">
+        <div class="drawer-head">
+          <div>
+            <h2>设置</h2>
+            <p>AI 服务 · 技能 · 模板 · 高级</p>
+          </div>
+          <button class="icon-btn" aria-label="关闭设置">
+            <svg viewBox="0 0 20 20"><path d="m6 6 8 8M14 6l-8 8" /></svg>
+          </button>
+        </div>
+
+        <div class="drawer-body">
+          <section class="set-section">
+            <div class="set-head">
+              <span class="badge"><svg viewBox="0 0 20 20"><path d="M10 2.6l1.9 4.4 4.4 1.9-4.4 1.9L10 15.2l-1.9-4.4L3.7 8.9l4.4-1.9z" /></svg></span>
+              <div>
+                <h3>AI 服务</h3>
+                <p>生成提示词用；不可用时可用本地模板兜底</p>
+              </div>
+            </div>
+            <div class="card">
+              <div class="provider on">
+                <span class="radio"></span>
+                <div>
+                  <div class="p-name">本机 WorkBuddy</div>
+                  <div class="p-desc">读取桌面端登录态，无需配置 Key</div>
+                </div>
+                <span class="p-state">已连接</span>
+              </div>
+              <div class="provider">
+                <span class="radio"></span>
+                <div>
+                  <div class="p-name">OpenAI 兼容接口</div>
+                  <div class="p-desc">Ollama / LM Studio / 自建网关</div>
+                </div>
+              </div>
+              <div class="provider">
+                <span class="radio"></span>
+                <div>
+                  <div class="p-name">仅本地模板</div>
+                  <div class="p-desc">不联网，用内置文案框架填空</div>
+                </div>
+              </div>
+            </div>
+
+            <label class="field">
+              <span class="field-label">模型 <em>来自本机 WorkBuddy · x0.17</em></span>
+              <div class="select-row">
+                <select class="select" aria-label="模型">
+                  <option>Deepseek-V4-Flash</option>
+                  <option>GLM-5.2</option>
+                  <option>Kimi-K2.7</option>
+                </select>
+                <button class="btn-ghost" style="height:34px;padding:0 12px">刷新</button>
+              </div>
+            </label>
+
+            <label class="field">
+              <span class="field-label">视觉理解 <em>看图描述，未启用时用本地特征</em></span>
+              <select class="select" aria-label="视觉理解">
+                <option>关闭 · 本地特征 + 商品信息卡</option>
+                <option>与对话服务相同（需支持图片输入）</option>
+                <option>独立接口（如 Qwen-VL / GPT-4o）</option>
+              </select>
+            </label>
+
+            <div class="test-row">
+              <button class="btn-ghost" style="height:34px">测试连接</button>
+              <span>OK · 92 ms</span>
+            </div>
+          </section>
+
+          <section class="set-section">
+            <div class="set-head">
+              <span class="badge"><svg viewBox="0 0 20 20"><path d="M6 3.5h5.2L15 7.3v9.2H6z" /><path d="M11.2 3.5v3.8H15" /></svg></span>
+              <div>
+                <h3>提示词技能</h3>
+                <p>只读文本包，不执行脚本</p>
+              </div>
+              <button class="link-btn" style="margin-left:auto">导入</button>
+            </div>
+            <div class="card skill-list">
+              <div class="skill-item">
+                <div class="s-body">
+                  <div class="s-name">电商视觉策划与执行</div>
+                  <div class="s-sub">v3.0 · 7 步 · references 4 · scripts 2（本地等价）</div>
+                </div>
+                <button class="switch on" role="switch" aria-checked="true" aria-label="启用"></button>
+              </div>
+              <div class="skill-item">
+                <div class="s-body">
+                  <div class="s-name">集梦 · 详情页长图</div>
+                  <div class="s-sub">v1.0 · 导入 · 输出 5 段</div>
+                </div>
+                <button class="switch on" role="switch" aria-checked="true" aria-label="启用"></button>
+              </div>
+              <div class="skill-item">
+                <div class="s-body">
+                  <div class="s-name">通用 · 白底精修图</div>
+                  <div class="s-sub">v0.9 · 导入 · 输出 1 段</div>
+                </div>
+                <button class="switch" role="switch" aria-checked="false" aria-label="启用"></button>
+              </div>
+            </div>
+            <p class="row-sub" style="margin:8px 4px 0">技能目录：%APPDATA%\LUMIMO\skills · 支持文件夹 / .zip · 正文按阶段注入，不整包塞上下文</p>
+            <p class="row-sub" style="margin:4px 4px 0;color:var(--red)">导入时只解析 .md / .json；同目录 .py / .js 一律不执行，改用内置等价实现。</p>
+          </section>
+
+          <section class="set-section">
+            <div class="set-head">
+              <span class="badge"><svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M3 8.5h14M7.5 4v4.5" /></svg></span>
+              <div>
+                <h3>模板</h3>
+                <p>主图 / 详情底板外观</p>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-label">当前模板库</span>
+                  <span class="row-sub">3 个内置 · 2 个自定义</span>
+                </div>
+                <button class="link-btn">管理</button>
+              </div>
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-label">导入 / 导出 JSON</span>
+                  <span class="row-sub">可在多台机器间同步规格</span>
+                </div>
+                <button class="link-btn">导入</button>
+                <button class="link-btn">导出</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="set-section">
+            <div class="set-head">
+              <span class="badge"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6" /><path d="M10 3.2v1.6M10 15.2v1.6M3.2 10h1.6M15.2 10h1.6M5.2 5.2l1.1 1.1M13.7 13.7l1.1 1.1M14.8 5.2l-1.1 1.1M6.3 13.7l-1.1 1.1" /></svg></span>
+              <div>
+                <h3>高级</h3>
+                <p>字数上限、分镜、缓存</p>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-label">提示词字数上限</span>
+                  <span class="row-sub">集梦输入限制内，超出会先压缩描述</span>
+                </div>
+                <input class="text-field" style="flex:none;width:76px;text-align:right" value="2000" aria-label="字数上限" />
+              </div>
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-label">推理强度</span>
+                  <span class="row-sub">分镜越复杂，耗时越长</span>
+                </div>
+                <div class="segmented" style="width:190px" role="radiogroup">
+                  <button role="radio" aria-checked="false">低</button>
+                  <button role="radio" aria-checked="true">中</button>
+                  <button role="radio" aria-checked="false">高</button>
+                </div>
+              </div>
+              <div class="card-row">
+                <div class="row-block">
+                  <span class="row-label">清除 AI 缓存</span>
+                  <span class="row-sub">提示词只在本地保存，不上传</span>
+                </div>
+                <button class="link-btn">清除</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="drawer-foot">
+          <p>AI 生成内容仅供参考，发布前请人工核对商品一致性与平台规则。</p>
+          <button class="btn-ghost">取消</button>
+          <button class="btn-primary">保存</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <p class="foot-note">
+    设计说明：接入「电商视觉策划与执行」后，把技能内部的 7 步流程做成可视阶段（问卷 → 证据账本 → 驱动力 → Style Lock → Storyboard → 执行卡 → 质量门），而不是一次问答直接出提示词。证据账本用表格承载「宣称 / 来源 / 状态 / 处理」，待补证与禁止项在进入文案前就被拦下；质量门五维分数与阻断项常驻右栏，未过 80 分时导出按钮禁用。技能正文 38k 字，按阶段加载并显示注入预算，避免整包塞进上下文。AI 生成动作用紫色，流程推进与出图用蓝色，沿用现有 iOS 令牌，深浅色跟随系统。
+  </p>
+
+<script>
+  const tabs = document.querySelectorAll('.mock-tab');
+  const win = document.querySelector('.win');
+  const steps = document.querySelectorAll('.step');
+  const order = ['s1', 's2', 's3', 's4'];
+  const current = { s1: 0, s2: 1, s3: 2, s4: 3, s5: 1 };
+
+  function render(id) {
+    win.setAttribute('data-screen', id);
+    const active = current[id] ?? 0;
+    steps.forEach((step, i) => {
+      step.removeAttribute('aria-current');
+      step.classList.toggle('done', i < active);
+      if (i === active) step.setAttribute('aria-current', 'step');
+    });
+  }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+      render(tab.dataset.target);
+    });
+  });
+
+  steps.forEach((step, i) => {
+    step.addEventListener('click', () => {
+      const id = order[i];
+      tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.target === id)));
+      render(id);
+    });
+  });
+
+  const wanted = new URLSearchParams(location.search).get('screen') || location.hash.replace('#', '');
+  if (wanted && current[wanted] !== undefined) {
+    tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.target === wanted)));
+    render(wanted);
+  }
+</script>
+</body>
+</html>
