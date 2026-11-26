@@ -84,7 +84,8 @@ function extract(text) {
 async function callWorkbuddy(messages, settings, effort) {
   const mod = await loadAuth();
   if (!mod) throw new Error('缺少 WorkBuddy 凭据模块');
-  const model = mod.MODELS.includes(settings.workbuddyModel) ? settings.workbuddyModel : 'auto';
+  // 模型 id 以接口返回的清单为准，非法 id 交给上游报错，不再静默改成 auto
+  const model = String(settings.workbuddyModel || '').trim() || 'auto';
   const params = { model, messages };
   if (effort) params.reasoning_effort = effort;
   const completion = await mod.createChatCompletion(params);
@@ -167,7 +168,7 @@ async function status(settings) {
       available: false,
       label: 'WorkBuddy 未登录',
       detail: st.error || '请先登录桌面端',
-      models: mod.MODELS
+      models: fallbackModels(mod)
     };
   }
 
@@ -175,10 +176,34 @@ async function status(settings) {
     available: true,
     label: `WorkBuddy · ${st.nickname || '本机账号'}`,
     detail: st.domain || '',
-    models: mod.MODELS,
-    selected: mod.MODELS.includes(settings.workbuddyModel) ? settings.workbuddyModel : 'auto',
+    models: fallbackModels(mod),
+    selected: String(settings.workbuddyModel || 'auto'),
     note: tax.CATEGORIES.length ? '' : ''
   };
+}
+
+/** 静态兜底清单：真正的模型列表由 listModels 从上游拉取 */
+function fallbackModels(mod) {
+  return mod.MODELS.map((id) => ({ id, name: id, credits: '', badges: [] }));
+}
+
+/** 拉取真实模型列表（含积分倍率与徽标）；失败时返回 error 而不抛错 */
+async function listModels(settings, { force = false } = {}) {
+  if (!settings.aiEnabled) return { models: [], error: 'AI 增强已关闭' };
+  if (settings.provider === 'manual') return { models: [], error: '' };
+
+  const mod = await loadAuth();
+  if (!mod) return { models: [], error: '缺少 WorkBuddy 凭据模块' };
+
+  const st = mod.getStatus();
+  if (!st.loggedIn) return { models: [], error: st.error || 'WorkBuddy 未登录' };
+
+  try {
+    const models = await mod.listModels({ force });
+    return { models, error: '' };
+  } catch (err) {
+    return { models: [], error: err?.message || '获取模型列表失败' };
+  }
 }
 
 async function enrich(items, settings, caches) {
@@ -446,6 +471,88 @@ async function rerank(idea, candidates, settings) {
   return { results, unverified };
 }
 
+/* ---------------- 项目概述（按需触发） ---------------- */
+
+const SUMMARY_TTL_MS = 24 * 60 * 60 * 1000;
+const SUMMARY_MAX_README = 1800;
+const summaryCache = new Map();
+
+/**
+ * 生成单个仓库的中文概述：这个项目做什么、能解决什么问题。
+ * 只在用户点按钮时调用；结果按 仓库+简介 缓存 24 小时，force 可强制重算。
+ */
+async function summarize(repo, settings = {}, { force = false } = {}) {
+  if (!settings.aiEnabled) throw new Error('AI 已关闭，无法生成项目概述');
+
+  const fullName = String(repo?.fullName || '').trim();
+  if (!fullName) throw new Error('缺少仓库信息');
+
+  const key = `${fullName}|${String(repo?.description || '').slice(0, 80)}`;
+  const hit = summaryCache.get(key);
+  if (!force && hit && Date.now() - hit.at < SUMMARY_TTL_MS) {
+    return { ...hit.data, cached: true };
+  }
+
+  // README 能显著提升「解决什么问题」的准确度；拿不到就只用简介兜底
+  let readme = '';
+  try {
+    const gh = require('./idea-github');
+    const doc = await gh.fetchReadme(fullName, { maxChars: SUMMARY_MAX_README, timeoutMs: 4000 });
+    readme = doc?.text || '';
+  } catch {
+    /* 没有 README 也能生成 */
+  }
+
+  const messages = [
+    {
+      role: 'system',
+      content: [
+        '你是开源项目解读助手。根据给定的仓库信息，用简体中文输出 JSON：',
+        '{"what":"一句话说明这个项目是什么（不超过 30 字）","overview":"2-3 句概述（不超过 120 字）","helps":["能解决的具体问题"],"audience":"适合谁使用（不超过 20 字）","caution":"使用前需注意的点（不超过 40 字，可为空）"}',
+        '要求：',
+        '1. 只能依据给定信息推断，不得编造功能、数据、公司或路线图；',
+        '2. helps 给 2-4 条，每条不超过 25 字，要具体可执行、彼此不重复，不要「提高效率」这类空话；',
+        '3. 信息不足时宁可在 caution 写「信息有限，建议查看 README」，也不要猜测；',
+        '4. 只输出 JSON，不要 markdown 代码块或解释。'
+      ].join('\n')
+    },
+    {
+      role: 'user',
+      content: JSON.stringify({
+        name: fullName,
+        desc: String(repo?.description || '').slice(0, 300),
+        language: repo?.language || '',
+        topics: Array.isArray(repo?.topics) ? repo.topics.slice(0, 10) : [],
+        stars: Number(repo?.totalStars || 0),
+        forks: Number(repo?.forks || 0),
+        readme
+      })
+    }
+  ];
+
+  const raw = await chat(messages, settings);
+  const data = extractJson(raw);
+  if (!data) throw new Error('AI 返回内容无法解析，请重试');
+
+  const result = {
+    what: String(data.what || '').trim().slice(0, 60),
+    overview: String(data.overview || '').trim().slice(0, 240),
+    helps: normalizeList(data.helps, 4, 50),
+    audience: String(data.audience || '').trim().slice(0, 40),
+    caution: String(data.caution || '').trim().slice(0, 80),
+    readmeUsed: Boolean(readme),
+    generatedAt: Date.now()
+  };
+
+  if (!result.what && !result.overview && !result.helps.length) {
+    throw new Error('AI 没有给出可用的概述，请稍后重试');
+  }
+
+  summaryCache.set(key, { at: Date.now(), data: result });
+  if (summaryCache.size > 200) summaryCache.delete(summaryCache.keys().next().value);
+  return result;
+}
+
 /**
  * 连接自检：真实发一次最小请求，确认登录态 / 接口地址确实可用。
  * 不跟随推理强度，避免网关不认识 reasoning_effort 时误判为连接失败。
@@ -477,12 +584,24 @@ async function test(settings = {}) {
         ? await callManual(messages, settings, '')
         : await callWorkbuddy(messages, settings, '');
     const preview = String(reply || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+
+    // 只有真的拿到模型输出才算成功：空内容通常意味着模型不可用或额度不足
+    if (!preview) {
+      return {
+        ok: false,
+        provider,
+        model,
+        elapsedMs: Date.now() - started,
+        detail: '接口有响应但模型没有输出内容，可能该模型暂不可用或额度不足'
+      };
+    }
+
     return {
       ok: true,
       provider,
       model,
       elapsedMs: Date.now() - started,
-      detail: preview ? `返回「${preview}」` : '接口可达，但返回内容为空'
+      detail: `返回「${preview}」`
     };
   } catch (err) {
     return {
@@ -495,4 +614,4 @@ async function test(settings = {}) {
   }
 }
 
-module.exports = { status, test, enrich, generateQueries, rerank, extractJson };
+module.exports = { status, listModels, test, summarize, enrich, generateQueries, rerank, extractJson };

@@ -252,10 +252,26 @@
             <div class="provider-list" id="provider-list" role="radiogroup" aria-label="模型服务"></div>
 
             <div class="stack hidden" id="wb-box">
-              <label class="field">
-                <span class="field-label">模型 <em id="wb-model-note">来自本机 WorkBuddy</em></span>
-                <select id="wb-model" class="select"></select>
-              </label>
+              <div class="field">
+                <span class="field-label">
+                  模型 <em id="wb-model-note">来自本机 WorkBuddy</em>
+                </span>
+                <div class="model-row">
+                  <select id="wb-model" class="select" aria-label="模型"></select>
+                  <button
+                    class="icon-btn model-refresh"
+                    id="wb-refresh"
+                    type="button"
+                    title="重新拉取模型列表与消耗倍率"
+                    aria-label="刷新模型列表"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M20 12a8 8 0 1 1-2.4-5.7" />
+                      <path d="M20 4.5V9h-4.5" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
               <div class="field">
                 <span class="field-label">推理强度 <em>越高越细致，耗时也越长</em></span>
                 <div class="segmented" id="effort-group" role="tablist" aria-label="推理强度">

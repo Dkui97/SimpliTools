@@ -1,0 +1,53 @@
+{
+  "brand": {
+    "en": "LUMIMO",
+    "cn": "露米杂货铺",
+    "en_color": "#111110",
+    "cn_color": "#1A1A18",
+    "en_font": ["georgia.ttf", "times.ttf", "constan.ttf"],
+    "cn_font": ["msyh.ttc", "msyhbd.ttc", "simhei.ttf"]
+  },
+  "templates": {
+    "main": {
+      "label": "淘宝主图",
+      "canvas": [1600, 1600],
+      "bg": "#FFFFFF",
+      "en_size": 86,
+      "en_tracking": 15.5,
+      "en_baseline": 150,
+      "cn_size": 30,
+      "cn_tracking": 3.0,
+      "cn_baseline": 216,
+      "photo_box": [135, 250, 1330, 1275],
+      "photo_fit": "cover"
+    },
+    "detail": {
+      "label": "详情图",
+      "canvas": [750, 1080],
+      "bg": "#FFFFFF",
+      "en_size": 32,
+      "en_tracking": 11.0,
+      "en_baseline": 74,
+      "cn_size": 13,
+      "cn_tracking": 3.0,
+      "cn_baseline": 102,
+      "photo_box": [0, 0, 750, 1080],
+      "photo_fit": "cover",
+      "fog": { "height": 220, "opacity": 0.6, "power": 2.6 }
+    },
+    "detail_wide": {
+      "label": "详情宽版",
+      "canvas": [750, 1080],
+      "bg": "#FFFFFF",
+      "en_size": 32,
+      "en_tracking": 11.0,
+      "en_baseline": 74,
+      "cn_size": 13,
+      "cn_tracking": 3.0,
+      "cn_baseline": 102,
+      "photo_box": [0, 0, 750, 1080],
+      "photo_fit": "contain",
+      "fog": { "height": 220, "opacity": 0.6, "power": 2.6 }
+    }
+  }
+}

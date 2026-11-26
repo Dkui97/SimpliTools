@@ -16,6 +16,13 @@ const state = {
   // AI 运行期调用失败后置位，成功后重新拉取一次连接状态
   aiDown: false,
   update: { status: 'idle', version: '', percent: 0, message: '', currentVersion: '' },
+  // 真实模型清单独立保存，避免被 ai:status 的兜底列表覆盖
+  models: [],
+  modelsLoading: false,
+  // 项目概述：fullName → { status, data, error }，只在用户点按钮时填充
+  summaries: {},
+  // 概述卡片展开状态，切换仓库时保持一致
+  summaryOpen: true,
   loading: false,
   error: '',
   filter: { q: '', category: 'all', onlyNew: false, sort: 'stars' },
@@ -105,6 +112,7 @@ function cacheEls() {
     'wb-box',
     'wb-model',
     'wb-model-note',
+    'wb-refresh',
     'ai-test',
     'ai-test-text',
     'app-version',
@@ -684,6 +692,140 @@ function renderEmpty(message, withRetry = false, title = '') {
   if (retry) retry.addEventListener('click', () => fetchData({ force: true }));
 }
 
+/* ---------------- 项目概述（按需 AI） ---------------- */
+
+function summaryPayload(item) {
+  return {
+    fullName: item.fullName,
+    description: item.description || '',
+    language: item.language || '',
+    totalStars: item.totalStars || 0,
+    forks: item.forks || 0,
+    topics: item.meta?.topics || []
+  };
+}
+
+function summaryBodyHtml(item) {
+  const entry = state.summaries[item.fullName];
+
+  if (!entry || entry.status === 'idle') {
+    // 概述卡片取代了标题下的原始描述，未生成时把原文留在这里兜底
+    const origin = item.description
+      ? `<p class="summary-origin">${esc(item.description)}</p>`
+      : '';
+    return `${origin}<p class="summary-hint">点「生成概述」，AI 会读一遍简介（必要时读取 README），说清它做什么、能帮你解决什么问题。</p>`;
+  }
+
+  if (entry.status === 'loading') {
+    return `<div class="summary-skeleton" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <p class="summary-hint">AI 正在阅读这个项目…</p>`;
+  }
+
+  if (entry.status === 'error') {
+    return `<p class="summary-error">生成失败：${esc(entry.error)}</p>
+      <p class="summary-hint">可以直接点「重试」，或在设置里检查 AI 连接。</p>`;
+  }
+
+  const data = entry.data || {};
+  const helps = (data.helps || []).map((text) => `<li>${esc(text)}</li>`).join('');
+  const meta = [
+    data.audience ? `适合：${data.audience}` : '',
+    data.readmeUsed ? '依据 README' : '仅依据简介',
+    'AI 生成，可能有误'
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return `${data.what ? `<p class="summary-what">${esc(data.what)}</p>` : ''}
+    ${data.overview ? `<p class="summary-text">${esc(data.overview)}</p>` : ''}
+    ${helps ? `<ul class="summary-helps">${helps}</ul>` : ''}
+    ${data.caution ? `<p class="summary-caution">${esc(data.caution)}</p>` : ''}
+    <p class="summary-meta">${esc(meta)}</p>`;
+}
+
+function summarySectionHtml(item) {
+  const entry = state.summaries[item.fullName];
+  const loading = entry?.status === 'loading';
+  const label = loading
+    ? '生成中…'
+    : entry?.status === 'done'
+      ? '重新生成'
+      : entry?.status === 'error'
+        ? '重试'
+        : '生成概述';
+
+  // 标题即折叠开关：长概述可以在卡片内部滚动，先收起再切换仓库也不丢位置
+  return `<div class="detail-section summary" id="summary-box" data-open="${state.summaryOpen ? 'true' : 'false'}">
+    <div class="summary-head">
+      <button class="summary-toggle" id="summary-toggle" type="button" aria-expanded="${state.summaryOpen}" aria-controls="summary-body">
+        <span class="summary-title">项目概述</span>
+        <span class="ai-badge">AI</span>
+        <svg class="summary-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      <button class="btn ghost summary-btn" id="summary-btn" type="button"${loading ? ' disabled' : ''}>${label}</button>
+    </div>
+    <div class="summary-body-wrap" id="summary-body-wrap">
+      <div class="summary-body" id="summary-body" aria-live="polite">${summaryBodyHtml(item)}</div>
+      <span class="summary-fade" aria-hidden="true"></span>
+    </div>
+  </div>`;
+}
+
+/** 只重绘概述区域，避免整块详情重排 */
+function paintSummary(item) {
+  if (state.selected !== item.fullName) return;
+  const body = document.getElementById('summary-body');
+  const button = document.getElementById('summary-btn');
+  if (!body || !button) return;
+
+  const entry = state.summaries[item.fullName];
+  body.innerHTML = summaryBodyHtml(item);
+  button.disabled = entry?.status === 'loading';
+  button.textContent =
+    entry?.status === 'loading'
+      ? '生成中…'
+      : entry?.status === 'done'
+        ? '重新生成'
+        : entry?.status === 'error'
+          ? '重试'
+          : '生成概述';
+  syncSummaryScroll();
+}
+
+/** 卡片内滚动：内容超高时露出底部渐隐，滚到底后收起 */
+function syncSummaryScroll() {
+  const wrap = document.getElementById('summary-body-wrap');
+  const body = document.getElementById('summary-body');
+  if (!wrap || !body || !state.summaryOpen) return;
+
+  const scrollable = body.scrollHeight > body.clientHeight + 1;
+  wrap.classList.toggle('scrollable', scrollable);
+  wrap.classList.toggle(
+    'at-bottom',
+    body.scrollTop + body.clientHeight >= body.scrollHeight - 2
+  );
+}
+
+async function requestSummary(item, force = false) {
+  if (state.summaries[item.fullName]?.status === 'loading') return;
+
+  const prev = state.summaries[item.fullName];
+  state.summaries[item.fullName] = { status: 'loading', data: prev?.data || null };
+  paintSummary(item);
+
+  try {
+    const data = await window.api.ai.summary({ repo: summaryPayload(item), force });
+    state.summaries[item.fullName] = { status: 'done', data };
+  } catch (err) {
+    const message = cleanError(err);
+    state.summaries[item.fullName] = { status: 'error', error: message, data: prev?.data || null };
+    toast(`概述生成失败：${message}`);
+  }
+  paintSummary(item);
+}
+
 function renderDetail() {
   const item = currentItems().find((entry) => entry.fullName === state.selected);
 
@@ -707,7 +849,6 @@ function renderDetail() {
   }
 
   const category = CATEGORY_MAP.get(categoryOf(item))?.label || '其他';
-  const desc = descriptionOf(item);
 
   const totalOnly = isTotalMetric();
   const statsHtml = totalOnly
@@ -730,7 +871,7 @@ function renderDetail() {
       <span class="tag">${esc(category)}</span>
     </div>
 
-    <p class="detail-desc">${esc(desc || '暂无描述')}</p>
+    ${summarySectionHtml(item)}
 
     <div class="detail-stats">${statsHtml}</div>
 
@@ -744,6 +885,18 @@ function renderDetail() {
     await window.api.copy(item.url);
     toast('已复制链接');
   });
+  // 首次点击走缓存，已生成过再点则强制重新生成
+  $('summary-btn').addEventListener('click', () =>
+    requestSummary(item, state.summaries[item.fullName]?.status === 'done')
+  );
+  $('summary-toggle').addEventListener('click', () => {
+    state.summaryOpen = !state.summaryOpen;
+    $('summary-box').dataset.open = String(state.summaryOpen);
+    $('summary-toggle').setAttribute('aria-expanded', String(state.summaryOpen));
+    if (state.summaryOpen) syncSummaryScroll();
+  });
+  $('summary-body').addEventListener('scroll', syncSummaryScroll);
+  syncSummaryScroll();
 }
 
 function renderCacheText() {
@@ -1137,9 +1290,83 @@ function openSelected() {
 
 /* ---------------- 设置 ---------------- */
 
+/** 模型条目统一成对象：主进程回退时可能给的是 id 字符串 */
+function normalizeModel(entry) {
+  const model = typeof entry === 'string' ? { id: entry, name: entry } : entry;
+  if (!model || typeof model.id !== 'string' || !model.id) return null;
+  return {
+    id: model.id,
+    name: model.name || model.id,
+    credits: model.credits || '',
+    badges: Array.isArray(model.badges) ? model.badges : []
+  };
+}
+
+function normalizeModels(list) {
+  return (Array.isArray(list) ? list : []).map(normalizeModel).filter(Boolean);
+}
+
+/** 下拉文案：名称 · 消耗倍率 · 徽标（限时免费 / 夜间折扣） */
+function modelLabel(model) {
+  const extra = [model.credits, ...model.badges.map((badge) => badge.text)].filter(Boolean);
+  return extra.length ? `${model.name} · ${extra.join(' · ')}` : model.name;
+}
+
+function renderModelOptions(models = normalizeModels(state.models), selected) {
+  const list = models.length ? models : normalizeModels(BUILTIN_MODELS);
+  const current = selected || els.wbModel.value || state.settings?.workbuddyModel || 'auto';
+  const options = list.some((model) => model.id === current)
+    ? list
+    : [{ id: current, name: current, credits: '', badges: [] }, ...list];
+
+  els.wbModel.innerHTML = options
+    .map((model) => `<option value="${esc(model.id)}">${esc(modelLabel(model))}</option>`)
+    .join('');
+  els.wbModel.value = current;
+}
+
+/** 拉取全部可用模型；force=true 跳过主进程 5 分钟缓存 */
+async function loadModels(force = false) {
+  if (!els.wbRefresh || state.modelsLoading) return;
+  state.modelsLoading = true;
+  els.wbRefresh.disabled = true;
+  els.wbRefresh.classList.add('spinning');
+
+  try {
+    const res = await window.api.ai.models({
+      force,
+      settings: { provider: state.providerDraft, aiEnabled: els.aiEnabled.checked }
+    });
+    const models = normalizeModels(res?.models);
+
+    if (models.length) {
+      state.models = models;
+      renderModelOptions(models);
+      els.wbHint.textContent = `已连接 ${state.ai.label || 'WorkBuddy'} · ${models.length} 个模型`;
+      if (force) toast(`已刷新 ${models.length} 个模型`);
+    } else if (force) {
+      const message = res?.error || '没有拿到模型列表';
+      els.wbHint.textContent = `刷新模型失败：${message}`;
+      toast(`刷新失败：${message}`);
+    }
+  } catch (err) {
+    const message = err?.message || '未知错误';
+    if (force) {
+      els.wbHint.textContent = `刷新模型失败：${message}`;
+      toast(`刷新失败：${message}`);
+    }
+  } finally {
+    state.modelsLoading = false;
+    els.wbRefresh.disabled = false;
+    els.wbRefresh.classList.remove('spinning');
+  }
+}
+
 function renderProviderList() {
   const provider = state.providerDraft;
-  const models = state.ai?.models?.length ? state.ai.models : BUILTIN_MODELS;
+  const models = state.models.length
+    ? state.models
+    : normalizeModels(state.ai?.models?.length ? state.ai.models : BUILTIN_MODELS);
 
   const catalog = [
     { id: 'workbuddy', name: 'WorkBuddy', letter: 'W', desc: state.ai?.available ? '本机登录态 · 直接可用' : '读取本机登录态' },
@@ -1167,11 +1394,7 @@ function renderProviderList() {
     ? `已连接 ${state.ai.label} · ${models.length} 个模型`
     : state.ai?.detail || '读取本机 WorkBuddy 登录态，无需额外进程';
 
-  const current = state.settings.workbuddyModel || 'auto';
-  const list = models.includes(current) ? models : [current, ...models];
-  els.wbModel.innerHTML = list
-    .map((name) => `<option value="${esc(name)}"${name === current ? ' selected' : ''}>${esc(name)}</option>`)
-    .join('');
+  renderModelOptions(models, state.settings.workbuddyModel || 'auto');
 
   els.endpoint.value = state.settings.endpoint || '';
   els.model.value = state.settings.model || '';
@@ -1280,6 +1503,9 @@ function openSettings() {
   }
   els.settings.classList.remove('hidden');
   els.scrim.classList.remove('hidden');
+
+  // 启动时的后台拉取可能还没回来或失败过，打开设置时补一次
+  if (!state.models.length) loadModels(false);
 }
 
 function closeSettings() {
@@ -1350,6 +1576,7 @@ function bindEvents() {
   els.scrim.addEventListener('click', closeSettings);
   els.settingsSave.addEventListener('click', saveSettings);
   els.aiTest.addEventListener('click', testAiConnection);
+  els.wbRefresh.addEventListener('click', () => loadModels(true));
 
   els.updateCheck.addEventListener('click', async () => {
     applyUpdateState(await window.api.updates.check());
@@ -1507,6 +1734,8 @@ async function init() {
 
   await loadSettings();
   await loadAiStatus();
+  // 模型清单走接口，放到后台加载，不阻塞首屏
+  loadModels(false);
 
   if (window.api.updates) {
     window.api.updates.onStatus(applyUpdateState);

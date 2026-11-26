@@ -25,7 +25,8 @@
 - **搜索**：顶部搜索框，匹配仓库名、英文描述、中文简述（`/` 聚焦）。
 - **排序**：「按今日星标 / 按总星标 / 按名称」。
 - **仅新项目**：只看 30 天内创建的仓库。
-- **详情**：点任意卡片，右侧显示今日新增、总星标、Fork、语言、创建时间、最近推送，可「在浏览器打开」或「复制链接」。
+- **详情**：点任意卡片，右侧依次是 AI 项目概述、指标卡（今日新增、总星标、Fork、语言、创建时间、最近推送），可「在浏览器打开」或「复制链接」。
+- **项目概述**：标题下方的「生成概述」按钮，点击后 AI 读取简介与 README，给出「这个项目做什么 / 能帮你解决什么问题」；不点不调用，生成后按钮变「重新生成」。点标题可折叠，内容过长在卡片内滚动。
 - **设置**（右上齿轮）：主题样式、AI 设置（含测试连接）、版本更新、缓存与数据。
 
 快捷键：`↑/↓` 或 `j/k` 切换仓库，`Enter` 打开，`/` 搜索，`Ctrl+R` 刷新，`Esc` 关闭设置。
@@ -58,12 +59,42 @@ renderer/app.js
 
 ## AI 接入
 
+> 接口契约、错误码、提示词规格与可直接复制的最小实现，见 [`WORKBUDDY-INTEGRATION.md`](WORKBUDDY-INTEGRATION.md)（给其他项目 / AI 复用的技术描述）。
+
 设置 → 模型服务，二选一：
 
 | 模式 | 行为 |
 | --- | --- |
 | WorkBuddy（默认） | 读取本机 WorkBuddy 桌面端登录文件 `%LOCALAPPDATA%\CodeBuddyExtension\Data\Public\auth\*.info`，用其 accessToken 调官方 OpenAI 兼容接口；token 临期用 refreshToken 刷新并原子回写。**不需要再启动桥接进程** |
 | 手动接口 | 填任意 OpenAI 兼容地址 / 模型名 / API Key，适合 Ollama、LM Studio、自建网关 |
+
+### 模型列表与消耗
+
+模型下拉不是写死的：启动后在后台拉取 `GET /v2/enterprises/personal/models`（与 WorkBuddy 桌面端同一个接口），展示当前账号可用的全部对话模型，并在名称后标注积分倍率与徽标：
+
+```
+Deepseek-V4-Flash · x0.17
+Hy4 flash · x0.00 · 限时免费
+GLM-5.2 · x0.79 · 夜间折扣
+```
+
+- 只保留对话模型，`text-to-image` / `image-to-image` / `text-to-video` / `image-to-video` 会被过滤；
+- 结果在主进程缓存 5 分钟，下拉旁的刷新按钮会 `force` 重新拉取并提示数量；
+- 拉取失败时退回内置 id 列表，并在提示区显示具体错误。
+
+### 连接自检
+
+「测试连接」是真实调用，不是读本地文件判断：它会用当前选中的模型发一次 `ping`，只有拿到模型输出才算成功；HTTP 4xx（token 失效、模型不可用、限流）与「接口 200 但内容为空」都会判为失败，并把上游 `msg` 显示出来。
+
+### 项目概述（按需生成）
+
+详情面板标题下方的「生成概述」不会自动触发，只有点击才发一次请求；生成后点「项目概述」标题可折叠，超长内容在卡片内滚动（带底部渐隐提示）：
+
+- 输入：仓库名、简介、语言、topics、星标/Fork，并尝试抓取 README 前 1800 字符（拿不到就只用简介）；
+- 输出：一句话定位、2-3 句概述、2-4 条「能解决什么问题」、适用人群、注意事项；
+- 约束：提示词禁止编造功能与数据，信息不足时要求写入注意事项；返回内容按长度裁剪；
+- 缓存：主进程按「仓库 + 简介」缓存 24 小时，首次点击走缓存，按钮变「重新生成」时才 `force` 重算；
+- 标注：区块带 `AI` 标识与「AI 生成，可能有误」，并注明是否依据 README。
 
 凭据只在主进程内存中使用，不写日志、不下发渲染层；AI 不可用时自动退回本地规则分类，功能不中断。
 
@@ -92,58 +123,43 @@ npm start
 
 > 本机 `NODE_ENV=production` 时 npm 默认跳过 devDependencies，必须加 `--include=dev`。
 
-## 打包
+## 打包与发版
 
-```bash
-cd desktop/github-trending
-npm install --include=dev
-npm run dist            # 等价于 electron-builder --win nsis
-```
-
-产物在 `release/`：
-
-| 文件 | 用途 |
-| --- | --- |
-| `GitHubRanking-Setup-<version>.exe` | NSIS 安装包，用户安装的就是它 |
-| `win-unpacked/GitHub排行榜.exe` | 免安装直接运行，便于本地验证 |
-| `latest.yml` | 自动更新的版本清单；配置了 `build.publish` 后每次构建都会生成（本地 `dist` 也会生成，但不代表已上传） |
-
-说明：
-
-- 产品名是 `GitHub排行榜`（`package.json` 的 `productName` / `build.productName` / `nsis.shortcutName`），安装后开始菜单、桌面快捷方式与「应用和功能」里都显示这个名字，安装目录为 `%LOCALAPPDATA%\Programs\GitHub排行榜`。
-- 从旧版 `SimpliTools` 升级时，因为安装目录名称变了，建议先手动卸载旧版再装新版。
-- 图标：`build/icon.png`（≥ 256×256）同时用于窗口图标、exe 资源图标与安装包图标，electron-builder 会自动转成多尺寸 `.ico` 并写入 exe（`FileVersion` / `ProductName` 也一并写入）。
-- 若打包报 `Cannot create symbolic link ... darwin/...libcrypto.dylib`：electron-builder 解压 `winCodeSign` 需要符号链接权限。开启 Windows「开发者模式」或用管理员终端重试即可；也可手动把 `%LOCALAPPDATA%\electron-builder\Cache\winCodeSign\*.7z` 解压到同目录下的 `winCodeSign-2.6.0`（排除 `darwin` / `linux`）。本机缓存已处理好。
-- 安装包未签名，首次运行会触发 SmartScreen 提示；要消除需配置代码签名证书（`CSC_LINK` / `CSC_KEY_PASSWORD`）。
-- 打包时会顺带生成 `resources/app-update.yml`（内容来自 `build.publish`），自动更新依赖它。
-
-网络受限时先设置镜像：
+逐条命令、样例输出与排错见 [`PACKAGING.md`](PACKAGING.md)。最常用四条：
 
 ```powershell
-$env:ELECTRON_MIRROR='https://npmmirror.com/mirrors/electron/'
-$env:ELECTRON_BUILDER_BINARIES_MIRROR='https://npmmirror.com/mirrors/electron-builder-binaries/'
-$env:CSC_IDENTITY_AUTO_DISCOVERY='false'
+cd desktop/github-trending
+npm install --include=dev
+npm run dist                             # 只出安装包 → release\，不上传
+npm version patch --no-git-tag-version   # 发版前必做：版本号不变客户端不会更新
+$env:GH_TOKEN = (gh auth token)
+npm run publish                          # 构建 + 上传 GitHub Release（自动更新靠它）
 ```
+
+产物在 `release/`：`GitHubRanking-Setup-<version>.exe`（安装包）、`...exe.blockmap`（差量更新）、
+`latest.yml`（版本清单，**必须与 exe 同属一个 Release**）；`win-unpacked/` 是免安装验证目录。
+
+- 产品名 `GitHub排行榜`，默认安装目录 `%LOCALAPPDATA%\Programs\GitHub排行榜`；从旧版 `SimpliTools` 升级建议先卸载。
+- 图标 `build/icon.png`（≥ 256×256）同时用于窗口、exe 资源与安装包；electron-builder 自动转 `.ico` 并写入 `FileVersion`。
+- 安装包未签名，首次运行会触发 SmartScreen；要消除需 `CSC_LINK` / `CSC_KEY_PASSWORD`。
+- 打包时生成 `resources/app-update.yml`（来自 `build.publish`），自动更新依赖它。
+- 打包报 `Cannot create symbolic link ... darwin/...libcrypto.dylib`、网络慢要配镜像等，见 `PACKAGING.md` 第 5 节。
 
 ## 发布新版本与自动更新
 
 更新链路：`electron-updater` + GitHub Releases（仓库 `Dkui97/SimpliTools`）。客户端读取 `build.publish` 生成的 `app-update.yml`，向 GitHub 查询最新 Release 的 `latest.yml` 并比对版本号。
 
-### 发版流程
+发版三步（完整样例、手动上传、撤销发版见 [`PACKAGING.md`](PACKAGING.md) 第 2～3 节）：
 
 ```powershell
-cd desktop/github-trending
-
 npm version patch --no-git-tag-version   # 1.0.0 → 1.0.1；版本号不变客户端不会更新
-$env:GH_TOKEN = "<你的 GitHub Token>"
-npm run publish                         # = electron-builder --win nsis --publish always
+$env:GH_TOKEN = (gh auth token)          # 也可换成自己的 token（classic 需 repo）
+npm run publish                          # = electron-builder --win nsis --publish always
 ```
 
-- 工作区有未提交改动时，`npm version` 默认会因 git 不干净而中止，所以这里加 `--no-git-tag-version`（只改 `package.json`）。tag 与 Release 由 `--publish always` 按该版本自动创建。
-- `npm run publish` 会构建、生成 `latest.yml`、创建（或复用）对应 tag 的 GitHub Release，并上传安装包与清单。
-- Token 权限：classic token 勾选 `repo`；fine-grained token 需要 `Contents: Read and write`。
-- 也可以 `npm run dist` 本地出包后手动上传，但 **`GitHubRanking-Setup-x.y.z.exe` 和 `latest.yml` 必须一起传到同一个 Release**，缺一个客户端就检查失败。
-- Release 的 tag 必须与 `package.json` 的 `version` 一致（`npm version` 会自动打 tag，`--publish always` 也会按该版本建 Release）。
+- `--publish always` 会按 `package.json` 的 `version` 建 tag `v1.0.1`、创建 Release，并上传 exe + blockmap + `latest.yml`。
+- **三件必须同属一个 Release**，tag 必须等于 `v<version>`，否则客户端检查失败（404 / sha512 错）。
+- 本地 `npm run dist` 只出包不上传，已安装的旧版本不会因此更新。
 
 ### 客户端行为
 
@@ -152,19 +168,19 @@ npm run publish                         # = electron-builder --win nsis --publis
 | 安装版启动 | 6 秒后自动检查一次，之后每 6 小时轮询 |
 | 发现新版本 | 弹 toast；设置 → 版本更新里可点「下载更新」 |
 | 下载中 | 显示进度条与百分比 |
-| 下载完成 | 按钮变「重启并安装」，点击后退出并静默安装 |
+| 下载完成 | 按钮变「重启并安装」，点击后退出并静默安装；没点安装，下次退出应用也会装 |
 | 开发模式 `npm start` | 不检查更新，界面显示「开发模式不检查更新」 |
 | 检查失败 | 版本卡片内显示失败原因，同时弹 toast（404 / 网络不可用等） |
 
-### 验证与排错
+### 常见不更新原因
 
-1. 装一个旧版本（如 1.0.0），发布 1.0.1 后重启旧版本，等 6 秒或点「检查更新」。
-2. 看到「发现新版本 1.0.1」→ 下载 → 重启并安装，版本号应变为 1.0.1。
-3. 常见错误：
-   - `404`：Release 缺少 `latest.yml`，或 tag/版本号不一致；
-   - `网络不可用`：代理或企业网络拦截，electron-updater 走系统代理；
-   - 一直「已是最新版本」：`package.json` 没升版本，或 Release 不是 latest（更早的 Release 时间戳更大）。
-4. 下载完成但没安装：`autoInstallOnAppQuit` 已开启，正常退出应用时也会安装。
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| 一直「已是最新版本」 | `package.json` 没升版本 | `npm version patch` 后重发 |
+| `404` | Release 缺 `latest.yml` 或 tag 与版本号不一致 | 重新上传，tag 必须是 `v<version>` |
+| 下载完成但不安装 | 装在「所有用户」目录（如 `D:\tools\...`，卸载串带 `/allusers`），普通权限写不进去 | 卸载后重装到当前用户目录 |
+
+更多排错（SmartScreen、符号链接、镜像）见 [`PACKAGING.md`](PACKAGING.md) 第 5 节。
 
 ## 目录结构
 
@@ -192,12 +208,14 @@ desktop/github-trending/
   build/icon.png         窗口与安装包图标（electron-builder 自动转 ico）
   scripts/               自检与诊断脚本（idea-selfcheck / idea-pipeline-check / dump-trending）
   DESIGN.md              设计系统
+  PACKAGING.md           打包 / 发版 / 自动更新的逐条命令与样例
+  WORKBUDDY-INTEGRATION.md  WorkBuddy 接入规格（接口契约 / 错误码 / 最小实现）
 ```
 
 ## 已知限制
 
 - 未签名安装包，首次运行可能触发 SmartScreen 提示。
-- 首次在未开启「开发者模式」的 Windows 上打包，可能因 `winCodeSign` 解压符号链接失败而中断，处理方式见「打包」一节。
+- 首次在未开启「开发者模式」的 Windows 上打包，可能因 `winCodeSign` 解压符号链接失败而中断，处理方式见 [`PACKAGING.md`](PACKAGING.md) 第 5 节。
 - 自动更新依赖 GitHub Release 里的 `latest.yml`，且发版前必须提升 `package.json` 的版本号。
 - GitHub 页面结构变化会导致解析不到数据，此时列表会提示「页面结构可能变了」。
 - GitHub REST 未带 token，元信息抓取受 60 次/小时限流；已做本地缓存规避。

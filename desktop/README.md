@@ -17,6 +17,7 @@ desktop/
 | 工具 | 说明 |
 | --- | --- |
 | [github-trending](github-trending) | GitHub 每日/每周/每月趋势，分类整理 + 中文简述 |
+| [lumimo-taobao-image](lumimo-taobao-image) | LUMIMO · 露米杂货铺 淘宝图片模板生成器，批量套版主图/详情图 |
 
 ## 新增工具约定
 

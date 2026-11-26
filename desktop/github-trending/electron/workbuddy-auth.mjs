@@ -18,8 +18,91 @@ const REFRESH_MARGIN_MS = 60 * 1000;
 const AUTH_SUFFIX = '.info';
 const REQUEST_TIMEOUT_MS = 90 * 1000;
 
-/** 桌面端默认模型列表（上游没有模型查询接口） */
+/** 拉取失败时的兜底模型 id（真实列表由 listModels 从接口获取） */
 export const MODELS = ['auto', 'deepseek-v4-flash', 'deepseek-v4-pro', 'glm-5.2', 'kimi-k2.7'];
+
+const MODELS_TTL_MS = 5 * 60 * 1000;
+const MODELS_TIMEOUT_MS = 8000;
+/** 图片 / 视频模型不能用来做分类翻译，过滤掉 */
+const NON_CHAT_TAGS = new Set(['text-to-image', 'image-to-image', 'text-to-video', 'image-to-video']);
+
+let modelsCache = { at: 0, list: [] };
+
+function parseBadges(tags) {
+  return (Array.isArray(tags) ? tags : [])
+    .map(String)
+    .filter((tag) => tag.startsWith('badge:'))
+    .map((tag) => {
+      const [, text, color] = tag.split(':');
+      return { text: String(text || '').trim(), color: color || '#22c55e' };
+    })
+    .filter((badge) => badge.text);
+}
+
+function normalizeCredits(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return '';
+  const match = text.match(/x\s*([0-9.]+)/i);
+  return match ? `x${match[1]}` : text;
+}
+
+/**
+ * 读取当前账号可用的全部对话模型（含积分倍率与「限时免费 / 夜间折扣」徽标）。
+ * 与桌面端一致：GET /v2/enterprises/personal/models
+ */
+export async function listModels({ force = false, timeoutMs = MODELS_TIMEOUT_MS } = {}) {
+  if (!force && modelsCache.list.length && Date.now() - modelsCache.at < MODELS_TTL_MS) {
+    return modelsCache.list;
+  }
+
+  const loaded = await getSession();
+  let res;
+  try {
+    res = await fetch(`${BACKEND}/v2/enterprises/personal/models`, {
+      method: 'GET',
+      headers: buildHeaders(loaded.auth, loaded.account),
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+  } catch (err) {
+    throw new Error(`连不上 WorkBuddy 服务：${err.message}`);
+  }
+
+  if (!res.ok) {
+    let text = '';
+    try {
+      text = await res.text();
+    } catch {
+      /* ignore */
+    }
+    fail('WORKBUDDY_MODELS_FAILED', describeFailure(res.status, text));
+  }
+
+  const payload = await res.json();
+  if (Number(payload?.code) !== 0) {
+    fail('WORKBUDDY_MODELS_FAILED', `获取模型列表失败：${payload?.msg || '返回内容异常'}`);
+  }
+
+  const raw = Array.isArray(payload?.data?.models) ? payload.data.models : [];
+  const list = raw
+    .filter((model) => model && typeof model.id === 'string' && model.id)
+    .filter((model) => {
+      const tags = Array.isArray(model.tags) ? model.tags.map(String) : [];
+      return !tags.some((tag) => NON_CHAT_TAGS.has(tag));
+    })
+    .map((model) => ({
+      id: model.id,
+      name: model.name || model.id,
+      credits: normalizeCredits(model.credits),
+      badges: parseBadges(model.tags),
+      description: model.descriptionZh || model.descriptionEn || '',
+      context: Number(model.maxInputTokens || model.contextWindow?.defaultLength || 0),
+      default: Boolean(model.isDefault)
+    }));
+
+  if (!list.length) fail('WORKBUDDY_MODELS_EMPTY', '接口没有返回可用模型');
+  modelsCache = { at: Date.now(), list };
+  return list;
+}
 
 function authDir() {
   const home = os.homedir();
@@ -142,10 +225,20 @@ async function getSession() {
 }
 
 function describeFailure(status, text) {
-  const snippet = String(text || '').replace(/\s+/g, ' ').slice(0, 200);
+  const raw = String(text || '').replace(/\s+/g, ' ').trim();
+  let message = '';
+  try {
+    const parsed = JSON.parse(raw);
+    message = parsed?.msg || parsed?.error_msg || parsed?.message || '';
+  } catch {
+    /* 不是 JSON，直接用原文 */
+  }
+  const snippet = String(message || raw).slice(0, 160);
+
   if (status === 401) return 'WorkBuddy 登录已失效（401），请打开桌面端重新登录';
   if (status === 403) return `WorkBuddy 拒绝访问（403）：账号无权或内容被拦截。${snippet}`;
   if (status === 429) return '请求过频或积分不足（429），请稍后再试';
+  if (status === 400 && message) return `WorkBuddy 拒绝了请求（400）：${snippet}`;
   return `WorkBuddy 接口返回 HTTP ${status} ${snippet}`;
 }
 

@@ -309,6 +309,18 @@ function registerIpc() {
     return ai.test({ ...store.settings, ...(override || {}) });
   });
 
+  // 拉取真实模型列表（含倍率与徽标），force=true 跳过 5 分钟缓存
+  ipcMain.handle('ai:models', async (_event, { force = false, settings = {} } = {}) => {
+    const ai = require('./ai');
+    return ai.listModels({ ...store.settings, ...(settings || {}) }, { force: Boolean(force) });
+  });
+
+  // 按需生成单个仓库的中文概述（用户点按钮才调用）
+  ipcMain.handle('ai:summary', async (_event, { repo, force = false } = {}) => {
+    const ai = require('./ai');
+    return ai.summarize(repo, store.settings, { force: Boolean(force) });
+  });
+
   ipcMain.handle('ai:enrich', async (_event, items = []) => {
     const ai = require('./ai');
     const result = await ai.enrich(items, store.settings, {

@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('api', {
   ai: {
     status: () => ipcRenderer.invoke('ai:status'),
     test: (settings) => ipcRenderer.invoke('ai:test', settings),
+    models: (options) => ipcRenderer.invoke('ai:models', options),
+    summary: (payload) => ipcRenderer.invoke('ai:summary', payload),
     enrich: (items) => ipcRenderer.invoke('ai:enrich', items)
   },
   updates: {

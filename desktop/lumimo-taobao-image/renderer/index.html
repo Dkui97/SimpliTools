@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>LUMIMO 图片模板</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="titlebar">
+    <div class="traffic">
+      <button class="dot close" id="win-close" title="关闭" aria-label="关闭窗口">
+        <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" /></svg>
+      </button>
+      <button class="dot min" id="win-min" title="最小化" aria-label="最小化窗口">
+        <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 5h5" /></svg>
+      </button>
+      <button class="dot max" id="win-max" title="最大化" aria-label="最大化窗口">
+        <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.8 2.8h4.4v4.4z" /></svg>
+      </button>
+    </div>
+    <div class="titlebar-title">LUMIMO 图片模板</div>
+    <div class="titlebar-trail"><span id="app-version">v1.0.0</span></div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="dropzone">
+      <div class="sidebar-head">
+        <h1>图片</h1>
+        <div class="head-actions">
+          <button class="icon-btn" id="pick-folder" title="选择文件夹" aria-label="选择图片文件夹">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h3.2l1.5 1.8H16a1.5 1.5 0 0 1 1.5 1.5v7.2A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z" />
+            </svg>
+          </button>
+          <button class="add-btn" id="pick-files" aria-label="添加图片">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.2v11.6M4.2 10h11.6" /></svg>
+            <span>添加</span>
+          </button>
+        </div>
+      </div>
+
+      <ul class="file-list" id="file-list" aria-label="待处理图片"></ul>
+
+      <div class="empty" id="empty">
+        <div class="empty-icon">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <rect x="6" y="10" width="36" height="28" rx="6" />
+            <circle cx="17" cy="20" r="3.2" />
+            <path d="M8 33l9.5-9 7 6.5L30 25l10 8" />
+          </svg>
+        </div>
+        <p class="empty-title">还没有图片</p>
+        <p class="empty-sub">点击「添加」，或把图片、文件夹拖进来</p>
+      </div>
+
+      <div class="sidebar-foot">
+        <span id="count-label">0 张</span>
+        <button class="link-btn" id="clear-all">清空</button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <section class="preview-card" id="preview-card">
+        <canvas id="preview-canvas" width="1600" height="1600" hidden></canvas>
+        <div class="preview-empty" id="preview-empty">
+          <p class="empty-title">预览</p>
+          <p class="empty-sub">从左侧选择图片，实时查看模板效果</p>
+        </div>
+        <div class="preview-badge" id="preview-badge" hidden>1600 × 1600</div>
+      </section>
+
+      <section>
+        <p class="group-title">模板</p>
+        <div class="card">
+          <div class="segmented" id="kind-seg" role="radiogroup" aria-label="选择模板"></div>
+        </div>
+      </section>
+
+      <section>
+        <p class="group-title">填充方式</p>
+        <div class="card">
+          <div class="segmented" id="fit-seg" role="radiogroup" aria-label="选择填充方式">
+            <button type="button" role="radio" data-fit="auto" aria-checked="true">跟随模板</button>
+            <button type="button" role="radio" data-fit="cover" aria-checked="false">裁切填满</button>
+            <button type="button" role="radio" data-fit="contain" aria-checked="false">完整放入</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <p class="group-title">输出</p>
+        <div class="card">
+          <div class="card-row">
+            <span class="row-label">命名规则</span>
+            <input class="text-field" id="pattern" value="{stem}" spellcheck="false"
+                   aria-label="输出文件命名规则" />
+          </div>
+          <div class="card-row hint-row">
+            <span class="row-hint">可用 <code>{n}</code> 序号 · <code>{nn}</code> 两位序号 · <code>{stem}</code> 原名</span>
+          </div>
+          <div class="card-row">
+            <div class="row-block">
+              <span class="row-label">出图文件夹</span>
+              <span class="row-value" id="out-dir">尚未选择图片</span>
+            </div>
+            <button class="link-btn" id="change-out-dir">更改</button>
+            <button class="link-btn" id="open-out-dir">打开</button>
+          </div>
+          <div class="card-row">
+            <span class="row-label">跳过已存在的文件</span>
+            <button class="switch" id="skip-existing" role="switch" aria-checked="false"
+                    aria-label="跳过已存在的文件"></button>
+          </div>
+        </div>
+      </section>
+
+      <div class="action-bar">
+        <div class="progress-row" id="progress-row" hidden>
+          <div class="progress"><i id="progress-fill"></i></div>
+          <p class="status" id="status">准备中…</p>
+        </div>
+        <button class="btn-primary" id="generate" disabled>开始生成</button>
+        <p class="status footer-status" id="footer-status" hidden></p>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="render.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

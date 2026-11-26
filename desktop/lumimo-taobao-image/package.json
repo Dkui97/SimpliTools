@@ -1,0 +1,47 @@
+{
+  "name": "simplitools-lumimo-image",
+  "productName": "LUMIMO图片模板",
+  "version": "1.0.0",
+  "description": "LUMIMO / 露米杂货铺 淘宝图片模板生成器 · 桌面版",
+  "main": "electron/main.js",
+  "author": "Dkui",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.simplitools.lumimo",
+    "productName": "LUMIMO图片模板",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "spec.json",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LUMIMO图片模板",
+      "artifactName": "SimpliTools-LUMIMO-Setup-${version}.${ext}"
+    }
+  }
+}
