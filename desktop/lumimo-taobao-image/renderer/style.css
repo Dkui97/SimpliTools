@@ -16,6 +16,7 @@
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   --r-card: 14px;
   --r-btn: 12px;
+  --titlebar-h: 40px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -75,11 +76,11 @@ input:focus-visible,
 /* ---------------- 标题栏 ---------------- */
 
 .titlebar {
-  height: 52px;
+  height: var(--titlebar-h);
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 0 16px;
+  padding-left: 16px;
   background: var(--sidebar);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
@@ -89,56 +90,8 @@ input:focus-visible,
   z-index: 20;
 }
 
-.traffic {
-  display: flex;
-  gap: 8px;
-  -webkit-app-region: no-drag;
-}
-
-.dot {
-  width: 13px;
-  height: 13px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  transition: filter 0.15s var(--ease);
-}
-
-.dot svg {
-  width: 9px;
-  height: 9px;
-  fill: none;
-  stroke: rgba(0, 0, 0, 0.55);
-  stroke-width: 1.2;
-  stroke-linecap: round;
-  opacity: 0;
-  transition: opacity 0.15s var(--ease);
-}
-
-.traffic:hover .dot svg {
-  opacity: 1;
-}
-
-.dot.close {
-  background: #ff5f57;
-}
-
-.dot.min {
-  background: #febc2e;
-}
-
-.dot.max {
-  background: #28c840;
-}
-
-.dot:active {
-  filter: brightness(0.88);
-}
-
 .titlebar-title {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--label);
@@ -147,16 +100,69 @@ input:focus-visible,
 
 .titlebar-trail {
   margin-left: auto;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   font-size: 11px;
   color: var(--label-3);
+}
+
+.window-controls {
+  height: 100%;
+  display: flex;
   -webkit-app-region: no-drag;
+}
+
+.win-control {
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--label-2);
+  display: grid;
+  place-items: center;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.win-control svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.win-control:hover {
+  background: var(--fill);
+}
+
+.win-control:active {
+  background: var(--fill-2);
+}
+
+.win-control.close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+.win-control.close:active {
+  background: #a52419;
+}
+
+#win-max[data-maximized="true"] .ico-max,
+#win-max:not([data-maximized="true"]) .ico-restore {
+  display: none;
 }
 
 /* ---------------- 布局 ---------------- */
 
 .layout {
   display: flex;
-  height: calc(100vh - 52px);
+  height: calc(100vh - var(--titlebar-h));
   min-height: 0;
 }
 

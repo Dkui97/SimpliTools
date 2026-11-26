@@ -665,9 +665,26 @@
       renderLightbox();
     });
 
+    const maxBtn = $('win-max');
+    const syncMaxState = (maximized) => {
+      maxBtn.dataset.maximized = String(Boolean(maximized));
+      const label = maximized ? '还原窗口' : '最大化窗口';
+      maxBtn.title = label;
+      maxBtn.setAttribute('aria-label', label);
+    };
+
     $('win-close').addEventListener('click', () => api.win.close());
     $('win-min').addEventListener('click', () => api.win.minimize());
-    $('win-max').addEventListener('click', () => api.win.maximize());
+    maxBtn.addEventListener('click', async () => {
+      syncMaxState(await api.win.maximize());
+    });
+    api.win.onMaximizedChanged(syncMaxState);
+    api.win.isMaximized().then(syncMaxState).catch(() => {});
+
+    document.querySelector('.titlebar').addEventListener('dblclick', (event) => {
+      if (event.target.closest('.window-control')) return;
+      api.win.maximize().then(syncMaxState).catch(() => {});
+    });
 
     window.addEventListener('dragover', (event) => event.preventDefault());
     window.addEventListener('drop', (event) => event.preventDefault());

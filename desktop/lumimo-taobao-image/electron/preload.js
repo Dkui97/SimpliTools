@@ -21,6 +21,12 @@ contextBridge.exposeInMainWorld('lumimo', {
   win: {
     minimize: () => ipcRenderer.invoke('win:minimize'),
     maximize: () => ipcRenderer.invoke('win:maximize'),
-    close: () => ipcRenderer.invoke('win:close')
+    close: () => ipcRenderer.invoke('win:close'),
+    isMaximized: () => ipcRenderer.invoke('win:is-maximized'),
+    onMaximizedChanged: (callback) => {
+      const listener = (_event, value) => callback(Boolean(value));
+      ipcRenderer.on('win:maximized', listener);
+      return () => ipcRenderer.removeListener('win:maximized', listener);
+    }
   }
 });

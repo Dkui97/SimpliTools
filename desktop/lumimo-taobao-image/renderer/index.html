@@ -9,19 +9,25 @@
 </head>
 <body>
   <header class="titlebar">
-    <div class="traffic">
-      <button class="dot close" id="win-close" title="关闭" aria-label="关闭窗口">
-        <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" /></svg>
-      </button>
-      <button class="dot min" id="win-min" title="最小化" aria-label="最小化窗口">
-        <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 5h5" /></svg>
-      </button>
-      <button class="dot max" id="win-max" title="最大化" aria-label="最大化窗口">
-        <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.8 2.8h4.4v4.4z" /></svg>
-      </button>
-    </div>
     <div class="titlebar-title">LUMIMO 图片模板</div>
-    <div class="titlebar-trail"><span id="app-version">v1.0.0</span></div>
+    <div class="titlebar-trail">
+      <span id="app-version">v1.0.0</span>
+      <div class="window-controls">
+        <button class="win-control" id="win-min" title="最小化" aria-label="最小化窗口">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8" /></svg>
+        </button>
+        <button class="win-control" id="win-max" title="最大化" aria-label="最大化窗口" data-maximized="false">
+          <svg class="ico-max" viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="2.5" width="7" height="7" /></svg>
+          <svg class="ico-restore" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M2 4.5v5.5h5.5" />
+            <rect x="4.5" y="2" width="5.5" height="5.5" />
+          </svg>
+        </button>
+        <button class="win-control close" id="win-close" title="关闭" aria-label="关闭窗口">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
+        </button>
+      </div>
+    </div>
   </header>
 
   <div class="layout">

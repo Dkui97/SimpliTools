@@ -150,6 +150,10 @@ function createWindow() {
     }
   });
 
+  const win = mainWindow;
+  win.on('maximize', () => win.webContents.send('win:maximized', true));
+  win.on('unmaximize', () => win.webContents.send('win:maximized', false));
+
   mainWindow.loadFile(path.join(ROOT, 'renderer', 'index.html'));
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('closed', () => {
@@ -247,6 +251,7 @@ ipcMain.handle('shell:reveal', async (_event, dir) => {
   return shell.openPath(dir);
 });
 
+ipcMain.handle('win:is-maximized', () => Boolean(mainWindow?.isMaximized()));
 ipcMain.handle('win:minimize', () => mainWindow?.minimize());
 ipcMain.handle('win:maximize', () => {
   if (!mainWindow) return false;
