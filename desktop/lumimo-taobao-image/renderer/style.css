@@ -508,6 +508,63 @@ input:focus-visible,
   display: none;
 }
 
+.preview-card.zoomable {
+  cursor: zoom-in;
+}
+
+.preview-zoom {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.16s var(--ease), transform 0.16s var(--ease),
+    background 0.16s var(--ease);
+}
+
+.preview-zoom svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: var(--label);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.preview-card:hover .preview-zoom,
+.preview-zoom:focus-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.preview-zoom:hover {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.preview-zoom[hidden] {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .preview-zoom {
+    background: rgba(58, 58, 60, 0.8);
+  }
+
+  .preview-zoom:hover {
+    background: rgba(72, 72, 74, 0.92);
+  }
+}
+
 .group-title {
   margin: 0 0 7px 16px;
   font-size: 12.5px;
@@ -803,6 +860,183 @@ code {
 }
 
 /* ---------------- Toast ---------------- */
+
+/* ---------------- 放大查看 ---------------- */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: rgba(10, 10, 12, 0.76);
+  backdrop-filter: blur(26px) saturate(140%);
+  -webkit-backdrop-filter: blur(26px) saturate(140%);
+  -webkit-app-region: no-drag;
+  opacity: 0;
+  transition: opacity 0.2s var(--ease);
+}
+
+.lightbox[hidden] {
+  display: none;
+}
+
+.lightbox.show {
+  opacity: 1;
+}
+
+.lightbox-top {
+  flex: none;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 18px;
+  color: #fff;
+}
+
+.lightbox-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.lb-name {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-size {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.lb-close {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  display: grid;
+  place-items: center;
+  transition: background 0.15s var(--ease), transform 0.15s var(--ease);
+}
+
+.lb-close svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.lb-close:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.lb-close:active {
+  transform: scale(0.94);
+}
+
+.lightbox-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 8px 24px 18px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.lightbox-stage.dragging {
+  cursor: grabbing;
+}
+
+.lightbox-stage:focus {
+  outline: none;
+}
+
+.lb-canvas {
+  display: block;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  will-change: transform;
+  max-width: none;
+  transform-origin: center center;
+  animation: lb-in 0.22s var(--ease);
+}
+
+@keyframes lb-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.lightbox-tools {
+  flex: none;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  margin-bottom: 10px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+.lightbox-tools button {
+  height: 34px;
+  min-width: 42px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 99px;
+  background: transparent;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+  transition: background 0.15s var(--ease);
+}
+
+.lightbox-tools button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.lightbox-tools button:active {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.lb-percent {
+  min-width: 56px;
+  text-align: center;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.9);
+  font-variant-numeric: tabular-nums;
+}
+
+.lightbox-hint {
+  flex: none;
+  margin: 0 0 16px;
+  text-align: center;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.62);
+  transition: opacity 0.4s var(--ease);
+}
+
+.lightbox-hint.fade {
+  opacity: 0;
+}
 
 .toast {
   position: fixed;

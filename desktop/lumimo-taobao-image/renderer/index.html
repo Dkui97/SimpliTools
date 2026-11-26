@@ -69,6 +69,12 @@
           <p class="empty-sub">从左侧选择图片，实时查看模板效果</p>
         </div>
         <div class="preview-badge" id="preview-badge" hidden>1600 × 1600</div>
+        <button class="preview-zoom" id="preview-zoom" hidden aria-label="放大查看预览图">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="9" cy="9" r="5.4" />
+            <path d="M13.2 13.2L17 17M9 6.6v4.8M6.6 9h4.8" />
+          </svg>
+        </button>
       </section>
 
       <section>
@@ -125,6 +131,28 @@
         <p class="status footer-status" id="footer-status" hidden></p>
       </div>
     </main>
+  </div>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="图片放大预览" hidden>
+    <div class="lightbox-top">
+      <div class="lightbox-meta">
+        <span class="lb-name" id="lb-name"></span>
+        <span class="lb-size" id="lb-size"></span>
+      </div>
+      <button class="lb-close" id="lb-close" aria-label="关闭预览">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>
+    </div>
+    <div class="lightbox-stage" id="lb-stage" tabindex="-1">
+      <canvas class="lb-canvas" id="lb-canvas" width="1600" height="1600"></canvas>
+    </div>
+    <div class="lightbox-tools" role="group" aria-label="缩放控制">
+      <button type="button" id="lb-out" aria-label="缩小">−</button>
+      <span class="lb-percent" id="lb-percent">100%</span>
+      <button type="button" id="lb-in" aria-label="放大">+</button>
+      <button type="button" id="lb-fit" aria-label="适应窗口">适应</button>
+    </div>
+    <p class="lightbox-hint" id="lb-hint">滚轮缩放 · 拖拽移动 · 双击切换 · Esc 关闭</p>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

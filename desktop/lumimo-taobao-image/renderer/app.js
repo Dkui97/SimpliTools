@@ -30,7 +30,19 @@
     status: $('status'),
     footerStatus: $('footer-status'),
     toast: $('toast'),
-    version: $('app-version')
+    version: $('app-version'),
+    previewZoom: $('preview-zoom'),
+    lightbox: $('lightbox'),
+    lbName: $('lb-name'),
+    lbSize: $('lb-size'),
+    lbClose: $('lb-close'),
+    lbStage: $('lb-stage'),
+    lbCanvas: $('lb-canvas'),
+    lbPercent: $('lb-percent'),
+    lbIn: $('lb-in'),
+    lbOut: $('lb-out'),
+    lbFit: $('lb-fit'),
+    lbHint: $('lb-hint')
   };
 
   const state = {
@@ -49,6 +61,17 @@
 
   let previewImage = null; // { path, img }
   let toastTimer = null;
+  let hintTimer = null;
+
+  const lbState = {
+    open: false,
+    zoom: 1,
+    minZoom: 1,
+    maxZoom: 4,
+    pan: { x: 0, y: 0 },
+    drag: null,
+    lastFocus: null
+  };
 
   /* ---------------- 通用 ---------------- */
 
@@ -148,6 +171,9 @@
     els.previewCanvas.hidden = true;
     els.previewEmpty.hidden = false;
     els.previewBadge.hidden = true;
+    els.previewZoom.hidden = true;
+    els.previewCard.classList.remove('zoomable');
+    closeLightbox();
   }
 
   async function renderPreview() {
@@ -178,9 +204,115 @@
       els.previewEmpty.hidden = true;
       els.previewBadge.hidden = false;
       els.previewBadge.textContent = `${tpl.canvas[0]} × ${tpl.canvas[1]}`;
+      els.previewZoom.hidden = false;
+      els.previewCard.classList.add('zoomable');
+
+      if (lbState.open) {
+        copyPreviewToLightbox();
+        fitLightbox();
+      }
     } catch (err) {
       clearPreview();
       toast(`预览失败：${err.message}`);
+    }
+  }
+
+  /* ---------------- 放大查看 ---------------- */
+
+  function lightboxMetaText() {
+    const tpl = state.spec.templates[state.kind];
+    return `${tpl.label || state.kind} · ${tpl.canvas[0]} × ${tpl.canvas[1]}`;
+  }
+
+  function copyPreviewToLightbox() {
+    const src = els.previewCanvas;
+    const canvas = els.lbCanvas;
+    canvas.width = src.width;
+    canvas.height = src.height;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(src, 0, 0);
+
+    const item = state.items[state.selected];
+    els.lbName.textContent = item ? item.name : '';
+    els.lbSize.textContent = lightboxMetaText();
+  }
+
+  function computeFitZoom() {
+    const stage = els.lbStage;
+    const width = Math.max(stage.clientWidth - 56, 140);
+    const height = Math.max(stage.clientHeight - 40, 140);
+    return Math.min(width / els.lbCanvas.width, height / els.lbCanvas.height);
+  }
+
+  function renderLightbox() {
+    const canvas = els.lbCanvas;
+    canvas.style.width = `${Math.round(canvas.width * lbState.zoom)}px`;
+    canvas.style.height = `${Math.round(canvas.height * lbState.zoom)}px`;
+    canvas.style.transform = `translate(${Math.round(lbState.pan.x)}px, ${Math.round(
+      lbState.pan.y
+    )}px)`;
+    els.lbPercent.textContent = `${Math.round(lbState.zoom * 100)}%`;
+  }
+
+  function fitLightbox() {
+    lbState.minZoom = computeFitZoom();
+    lbState.maxZoom = Math.max(4, lbState.minZoom);
+    lbState.zoom = lbState.minZoom;
+    lbState.pan.x = 0;
+    lbState.pan.y = 0;
+    renderLightbox();
+  }
+
+  function applyZoom(next, anchor) {
+    const prev = lbState.zoom;
+    const zoom = Math.min(Math.max(next, lbState.minZoom), lbState.maxZoom);
+    if (Math.abs(zoom - prev) < 0.0001) return;
+
+    if (anchor) {
+      const rect = els.lbCanvas.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      lbState.pan.x -= (anchor.x - cx) * (zoom / prev - 1);
+      lbState.pan.y -= (anchor.y - cy) * (zoom / prev - 1);
+    }
+
+    lbState.zoom = zoom;
+    renderLightbox();
+  }
+
+  function openLightbox() {
+    if (els.previewCanvas.hidden) return;
+    lbState.lastFocus = document.activeElement;
+    copyPreviewToLightbox();
+
+    els.lightbox.hidden = false;
+    lbState.open = true;
+    els.lbHint.classList.remove('fade');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => els.lbHint.classList.add('fade'), 2800);
+
+    requestAnimationFrame(() => {
+      els.lightbox.classList.add('show');
+      fitLightbox();
+      els.lbStage.focus({ preventScroll: true });
+    });
+  }
+
+  function closeLightbox() {
+    if (!lbState.open) return;
+    lbState.open = false;
+    clearTimeout(hintTimer);
+    els.lightbox.classList.remove('show');
+
+    setTimeout(() => {
+      if (!lbState.open) els.lightbox.hidden = true;
+    }, 200);
+
+    const back = lbState.lastFocus;
+    lbState.lastFocus = null;
+    if (back && typeof back.focus === 'function' && document.contains(back)) {
+      back.focus({ preventScroll: true });
     }
   }
 
@@ -453,6 +585,86 @@
 
     els.generate.addEventListener('click', generate);
 
+    els.previewCard.addEventListener('click', openLightbox);
+    els.previewZoom.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openLightbox();
+    });
+
+    els.lbClose.addEventListener('click', closeLightbox);
+    els.lbIn.addEventListener('click', () => applyZoom(lbState.zoom * 1.25));
+    els.lbOut.addEventListener('click', () => applyZoom(lbState.zoom / 1.25));
+    els.lbFit.addEventListener('click', fitLightbox);
+
+    els.lbStage.addEventListener(
+      'wheel',
+      (event) => {
+        event.preventDefault();
+        applyZoom(lbState.zoom * Math.exp(-event.deltaY * 0.0016), {
+          x: event.clientX,
+          y: event.clientY
+        });
+      },
+      { passive: false }
+    );
+
+    els.lbStage.addEventListener('dblclick', (event) => {
+      event.preventDefault();
+      if (lbState.zoom > lbState.minZoom * 1.2) fitLightbox();
+      else applyZoom(Math.max(1, lbState.minZoom), { x: event.clientX, y: event.clientY });
+    });
+
+    els.lbStage.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      lbState.drag = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        panX: lbState.pan.x,
+        panY: lbState.pan.y
+      };
+      try {
+        els.lbStage.setPointerCapture(event.pointerId);
+      } catch {
+        /* 合成事件没有真实指针，忽略 */
+      }
+      els.lbStage.classList.add('dragging');
+    });
+
+    els.lbStage.addEventListener('pointermove', (event) => {
+      if (!lbState.drag || lbState.drag.id !== event.pointerId) return;
+      lbState.pan.x = lbState.drag.panX + (event.clientX - lbState.drag.x);
+      lbState.pan.y = lbState.drag.panY + (event.clientY - lbState.drag.y);
+      renderLightbox();
+    });
+
+    const endDrag = (event) => {
+      if (!lbState.drag || lbState.drag.id !== event.pointerId) return;
+      lbState.drag = null;
+      els.lbStage.classList.remove('dragging');
+    };
+    els.lbStage.addEventListener('pointerup', endDrag);
+    els.lbStage.addEventListener('pointercancel', endDrag);
+
+    els.lbStage.addEventListener('click', (event) => {
+      if (event.target === els.lbStage) closeLightbox();
+    });
+
+    window.addEventListener('resize', () => {
+      if (!lbState.open) return;
+      const wasFit = Math.abs(lbState.zoom - lbState.minZoom) < 0.01;
+      const fit = computeFitZoom();
+      lbState.minZoom = fit;
+      if (wasFit) {
+        lbState.zoom = fit;
+        lbState.pan.x = 0;
+        lbState.pan.y = 0;
+      } else {
+        lbState.zoom = Math.max(lbState.zoom, fit);
+      }
+      renderLightbox();
+    });
+
     $('win-close').addEventListener('click', () => api.win.close());
     $('win-min').addEventListener('click', () => api.win.minimize());
     $('win-max').addEventListener('click', () => api.win.maximize());
@@ -480,6 +692,23 @@
     });
 
     window.addEventListener('keydown', (event) => {
+      if (lbState.open) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeLightbox();
+        } else if (event.key === '+' || event.key === '=') {
+          event.preventDefault();
+          applyZoom(lbState.zoom * 1.2);
+        } else if (event.key === '-' || event.key === '_') {
+          event.preventDefault();
+          applyZoom(lbState.zoom / 1.2);
+        } else if (event.key === '0') {
+          event.preventDefault();
+          fitLightbox();
+        }
+        return;
+      }
+
       const mod = event.ctrlKey || event.metaKey;
       if (mod && event.key.toLowerCase() === 'o') {
         event.preventDefault();
