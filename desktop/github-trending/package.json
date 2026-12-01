@@ -1,7 +1,7 @@
 {
   "name": "simplitools",
   "productName": "GitHub排行榜",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "description": "GitHub 排行榜 · 桌面版",
   "main": "electron/main.js",
   "author": "Dkui",
@@ -37,7 +37,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },

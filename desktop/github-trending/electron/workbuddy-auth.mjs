@@ -55,14 +55,9 @@ export async function listModels({ force = false, timeoutMs = MODELS_TIMEOUT_MS 
     return modelsCache.list;
   }
 
-  const loaded = await getSession();
   let res;
   try {
-    res = await fetch(`${BACKEND}/v2/enterprises/personal/models`, {
-      method: 'GET',
-      headers: buildHeaders(loaded.auth, loaded.account),
-      signal: AbortSignal.timeout(timeoutMs)
-    });
+    res = await sendWithAuth('/v2/enterprises/personal/models', { method: 'GET' }, timeoutMs);
   } catch (err) {
     throw new Error(`连不上 WorkBuddy 服务：${err.message}`);
   }
@@ -117,6 +112,16 @@ function authDir() {
   return path.join(dataHome, 'CodeBuddyExtension', 'Data', 'Public', 'auth');
 }
 
+/** 桌面端当前使用的登录文件（不带时间戳后缀的那个） */
+const CURRENT_AUTH_NAME = 'workbuddy-desktop.info';
+
+/**
+ * 挑选登录文件：**按写入时间取最新**，不能用文件名排序。
+ * 桌面端重新登录时会把旧文件改名为
+ * `workbuddy-desktop.<ISO 时间>.<pid>.<uuid>.info` 留作归档，
+ * 归档文件里的 token 已被服务端吊销；按文件名排序会先命中归档文件（'2' < 'i'），
+ * 于是本地看着「已登录」而接口一律 401。
+ */
 export function findAuthFile() {
   const dir = authDir();
   let entries = [];
@@ -125,8 +130,26 @@ export function findAuthFile() {
   } catch {
     return '';
   }
-  const files = entries.filter((n) => n.toLowerCase().endsWith(AUTH_SUFFIX)).sort();
-  return files.length ? path.join(dir, files[0]) : '';
+
+  let best = '';
+  let bestScore = -Infinity;
+  for (const name of entries) {
+    if (!name.toLowerCase().endsWith(AUTH_SUFFIX)) continue;
+    const full = path.join(dir, name);
+    let mtime = 0;
+    try {
+      mtime = fs.statSync(full).mtimeMs;
+    } catch {
+      continue;
+    }
+    // 同毫秒写入时优先无时间戳后缀的正式文件
+    const score = mtime * 1000 + (name === CURRENT_AUTH_NAME ? 1 : 0);
+    if (score > bestScore) {
+      bestScore = score;
+      best = full;
+    }
+  }
+  return best;
 }
 
 function fail(code, message) {
@@ -242,15 +265,42 @@ function describeFailure(status, text) {
   return `WorkBuddy 接口返回 HTTP ${status} ${snippet}`;
 }
 
-async function requestUpstream(body) {
+/**
+ * 带登录态发请求；遇到 401 时强制刷新一次再重试。
+ * 桌面端可能先一步刷新并顶掉本地 token，这样能自动跟上，不必让用户重登；
+ * 刷新失败则原样返回首次 401 响应，由上层给「请重新登录」文案。
+ */
+async function sendWithAuth(pathname, init = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+  const attempt = (loaded) =>
+    fetch(`${BACKEND}${pathname}`, {
+      ...init,
+      headers: buildHeaders(loaded.auth, loaded.account),
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+
   const loaded = await getSession();
+  const first = await attempt(loaded);
+  if (first.status !== 401) return first;
+
+  try {
+    await first.body?.cancel();
+  } catch {
+    /* ignore */
+  }
+
+  try {
+    return await attempt(await refreshSession(readSession(loaded.filePath)));
+  } catch {
+    return attempt(loaded); // 刷新失败：用当前 token 再发一次，让上层拿到真实 401
+  }
+}
+
+async function requestUpstream(body) {
   let res;
   try {
-    res = await fetch(`${BACKEND}/v2/chat/completions`, {
+    res = await sendWithAuth('/v2/chat/completions', {
       method: 'POST',
-      headers: buildHeaders(loaded.auth, loaded.account),
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      body: JSON.stringify(body)
     });
   } catch (err) {
     throw new Error(`连不上 WorkBuddy 服务：${err.message}`);

@@ -45,13 +45,18 @@
 
 ### 2.1 登录文件位置
 
-取目录下**排序后的第一个** `*.info` 文件：
+目录下可能有**多个** `*.info`，必须取 **mtime 最新**的那个（同毫秒时优先无后缀的正式文件名）：
 
 | 平台 | 路径 |
 | --- | --- |
 | Windows | `%LOCALAPPDATA%\CodeBuddyExtension\Data\Public\auth\*.info` |
 | macOS | `~/Library/Application Support/CodeBuddyExtension/Data/Public/auth/*.info` |
 | Linux | `$XDG_DATA_HOME/CodeBuddyExtension/Data/Public/auth/*.info`（缺省 `~/.local/share`） |
+
+> ⚠️ **不要按文件名排序取第一个**。桌面端重新登录时会把旧文件改名为
+> `workbuddy-desktop.<ISO 时间>.<pid>.<uuid>.info` 留作归档，归档里的 token 已被服务端吊销。
+> 按字典序 `workbuddy-desktop.2...` 排在 `workbuddy-desktop.info` 前面，就会读到失效 token：
+> 本地看着「已登录」，模型列表和对话却一律 401。
 
 目录不存在或没有 `.info` → 视为「未登录」，提示用户先安装并登录桌面端。
 
@@ -125,6 +130,8 @@ if (!nextAuth.expiresAt && nextAuth.expiresIn) {
 - 触发条件：`expiresAt - now < 60s`（没有 `expiresAt` 则视为未过期，靠 401 兜底）。
 
 并发提示：本项目是单实例桌面应用、调用串行，所以没加锁。多进程/多线程接入请加**单飞（single-flight）+ 文件锁**，否则多个进程同时刷新可能互相顶掉 refreshToken。
+
+401 兜底：任何接口拿到 401 时，**强制刷新一次并重试**（刷新失败则原样抛出首次 401，给「请重新登录」文案）。桌面端可能先一步刷新顶掉本地 token，有这一步才不会要求用户重登。
 
 ### 2.5 错误码与文案
 
@@ -374,13 +381,31 @@ function authDir() {
 }
 
 export function findAuthFile() {
+  let entries = [];
   try {
-    const dir = authDir();
-    const file = fs.readdirSync(dir).filter((n) => n.toLowerCase().endsWith('.info')).sort()[0];
-    return file ? path.join(dir, file) : '';
+    entries = fs.readdirSync(authDir());
   } catch {
     return '';
   }
+  // 必须按 mtime 取最新：桌面端重新登录会把旧文件改名归档，归档里的 token 已失效
+  let best = '';
+  let bestScore = -Infinity;
+  for (const name of entries) {
+    if (!name.toLowerCase().endsWith('.info')) continue;
+    const full = path.join(authDir(), name);
+    let mtime = 0;
+    try {
+      mtime = fs.statSync(full).mtimeMs;
+    } catch {
+      continue;
+    }
+    const score = mtime * 1000 + (name === 'workbuddy-desktop.info' ? 1 : 0);
+    if (score > bestScore) {
+      bestScore = score;
+      best = full;
+    }
+  }
+  return best;
 }
 
 function readSession() {
@@ -597,7 +622,8 @@ export async function listModels({ force = false } = {}) {
 
 ## 8. 接入检查清单
 
-- [ ] 三平台登录文件路径都能找到，取排序后第一个 `.info`
+- [ ] 三平台登录文件路径都能找到，取 **mtime 最新**的 `.info`（不能按文件名排序）
+- [ ] 401 会强制刷新登录态重试一次
 - [ ] 未登录/解析失败给出「去桌面端重新登录」而不是泛化报错
 - [ ] 过期前 60s 刷新；回写用 tmp + rename；失败不影响本次请求
 - [ ] 四个 `X-*` 头齐全，`X-Tenant-Id` 与 `X-Enterprise-Id` 同值
@@ -616,7 +642,8 @@ export async function listModels({ force = false } = {}) {
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
 | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | Node fetch 不走系统证书（公司 TLS 拦截） | Electron 用 `net.fetch`；纯 Node 配 `NODE_EXTRA_CA_CERTS` 或用 undici Agent |
-| 401 反复出现 | refreshToken 被其他进程刷新掉 | 加文件锁/单飞；或提示用户重登 |
+| 桌面端已登录却稳定 401 | 读到了归档文件 `workbuddy-desktop.<时间戳>.<pid>.<uuid>.info` 里的旧 token（文件名排序导致） | 按 mtime 取最新 `.info` |
+| 401 反复出现 | refreshToken 被其他进程刷新掉 | 加文件锁/单飞；401 强制刷新重试一次；或提示用户重登 |
 | 401 但文件看起来正常 | 桌面端已退出登录、token 被吊销 | 只能重登 |
 | 200 但内容为空 | 模型不可用 / 额度不足 / 仅返回 reasoning | 判失败，引导换模型或看积分 |
 | 400 `model not found` | 用了内置兜底列表里的旧 id | 以 `listModels` 结果为准 |
